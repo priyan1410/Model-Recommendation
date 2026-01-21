@@ -11,6 +11,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import seaborn as sns
 import json
+from fpdf import FPDF
 
 # Load environment variables
 load_dotenv()
@@ -67,7 +68,15 @@ def analyze_with_gemini(df, target_column, notes=""):
         sample_data = df.head(5).to_string()
         if len(sample_data) > 1000:
             sample_data = sample_data[:1000] + "..."
-        
+
+        # Prepare statistical summary
+        try:
+            describe_data = df.describe(include='all').to_string()
+            if len(describe_data) > 1500:
+                describe_data = describe_data[:1500] + "..."
+        except:
+            describe_data = "Statistical summary not available for this dataset."
+
         # Create prompt
         prompt = f"""You are an expert Machine Learning Consultant. Analyze this dataset and provide professional recommendations.
 
@@ -95,33 +104,11 @@ Determine if this is a classification, regression, clustering, or other ML probl
 - Data type issues
 - Feature distributions
 
-# ⚙️ Recommended Preprocessing Steps
-1. Data cleaning
-2. Feature engineering
-3. Handling missing values
-4. Encoding categorical variables
-
 # 🤖 Model Recommendations
 ## Primary Model
 - Best algorithm for this problem
 - Why it's suitable
-
-## Alternative Models
-- 2-3 alternatives with pros/cons
-
-# 📈 Evaluation Strategy
-- Appropriate metrics
-- Validation approach
-- Cross-validation strategy
-
-# 🚀 Implementation Roadmap
-Step-by-step implementation plan
-
-# ⚠️ Potential Challenges & Solutions
-Common pitfalls and how to avoid them
-
-Use markdown formatting with proper headings, bullet points, and clear explanations.
-Be specific and practical in your recommendations."""
+## Alternative Models"""
         
         # Generate response using the client
         response = client.models.generate_content(
@@ -132,24 +119,48 @@ Be specific and practical in your recommendations."""
         return response.text
         
     except Exception as e:
-        error_msg = f"# Error in Analysis\n\nCould not generate analysis: {str(e)}\n\n"
-        error_msg += "**Possible solutions:**\n"
-        error_msg += "1. Check your Gemini API key\n"
-        error_msg += "2. Ensure you have sufficient API quota\n"
-        error_msg += "3. Try using a smaller dataset\n"
-        error_msg += "4. Check your internet connection\n\n"
-        error_msg += "Please try again or contact support."
+        error_str = str(e)
+
+        # Check for specific API quota errors
+        if "429" in error_str and "RESOURCE_EXHAUSTED" in error_str:
+            error_msg = "# API Quota Exceeded\n\n"
+            error_msg += "🚫 **Free Tier Limit Reached**\n\n"
+            error_msg += "You've reached the daily limit of 20 requests for the Gemini API free tier.\n\n"
+            error_msg += "**What this means:**\n"
+            error_msg += "- You can make up to 20 AI analysis requests per day on the free plan\n"
+            error_msg += "- The quota resets daily at midnight Pacific Time\n"
+            error_msg += "- Each analysis request counts toward this limit\n\n"
+            error_msg += "**Solutions:**\n"
+            error_msg += "1. **Wait for quota reset** - Try again in a few hours\n"
+            error_msg += "2. **Upgrade to paid plan** - Visit https://makersuite.google.com/app/apikey\n"
+            error_msg += "3. **Use smaller datasets** - Reduce data size to potentially lower API usage\n"
+            error_msg += "4. **Check usage** - Monitor at https://ai.dev/rate-limit\n\n"
+            error_msg += "**Alternative approaches:**\n"
+            error_msg += "- Try the visualization feature (uses less API quota)\n"
+            error_msg += "- Use the data preview to understand your dataset first\n"
+            error_msg += "- Consider batching multiple analyses into fewer requests\n\n"
+            error_msg += "_Need more quota? Upgrade your Google AI Studio plan for higher limits._"
+        else:
+            error_msg = f"# Error in Analysis\n\nCould not generate analysis: {error_str}\n\n"
+            error_msg += "**Possible solutions:**\n"
+            error_msg += "1. Check your Gemini API key configuration\n"
+            error_msg += "2. Ensure you have sufficient API quota\n"
+            error_msg += "3. Try using a smaller dataset\n"
+            error_msg += "4. Check your internet connection\n"
+            error_msg += "5. Verify the API key has the correct permissions\n\n"
+            error_msg += "Please try again or contact support."
+
         return error_msg
 
 def generate_visualization(df, target_column):
     """Generate visualizations for the dataset."""
     try:
         plt.style.use('default')
-        fig, axes = plt.subplots(2, 2, figsize=(15, 12))
+        fig, axes = plt.subplots(4, 1, figsize=(6, 24))
         fig.patch.set_facecolor('#1e293b')
-        
+
         # Plot 1: Target Distribution
-        ax1 = axes[0, 0]
+        ax1 = axes[0]
         if target_column in df.columns:
             target_data = df[target_column]
             if target_data.dtype in ['object', 'category'] or target_data.nunique() < 10:
@@ -171,7 +182,7 @@ def generate_visualization(df, target_column):
             ax1.set_title('Target Distribution', color='white', fontsize=14, pad=20)
         
         # Plot 2: Missing Values
-        ax2 = axes[0, 1]
+        ax2 = axes[1]
         missing_values = df.isnull().sum()
         missing_values = missing_values[missing_values > 0]
         if len(missing_values) > 0:
@@ -183,18 +194,18 @@ def generate_visualization(df, target_column):
             ax2.set_xticklabels(missing_values.index, rotation=45, ha='right', color='white')
             ax2.tick_params(colors='white')
         else:
-            ax2.text(0.5, 0.5, 'No Missing Values Found', ha='center', va='center', 
+            ax2.text(0.5, 0.5, 'No Missing Values Found', ha='center', va='center',
                     color='#10b981', fontsize=14, fontweight='bold', transform=ax2.transAxes)
             ax2.set_title('Missing Values Analysis', color='white', fontsize=14, pad=20)
-        
+
         # Plot 3: Numeric Features Distribution
-        ax3 = axes[1, 0]
+        ax3 = axes[2]
         numeric_cols = df.select_dtypes(include=['number']).columns.tolist()
         if len(numeric_cols) > 0:
             # Remove target if it's numeric
             if target_column in numeric_cols:
                 numeric_cols.remove(target_column)
-            
+
             if len(numeric_cols) > 0:
                 # Plot first 3 numeric columns
                 cols_to_plot = numeric_cols[:3]
@@ -205,16 +216,16 @@ def generate_visualization(df, target_column):
                 ax3.set_ylabel('Frequency', color='white')
                 ax3.legend(facecolor='#1e293b', edgecolor='white', labelcolor='white')
             else:
-                ax3.text(0.5, 0.5, 'No numeric features (excluding target)', ha='center', va='center', 
+                ax3.text(0.5, 0.5, 'No numeric features (excluding target)', ha='center', va='center',
                         color='white', fontsize=12, transform=ax3.transAxes)
                 ax3.set_title('Numeric Features', color='white', fontsize=14, pad=20)
         else:
-            ax3.text(0.5, 0.5, 'No numeric columns found', ha='center', va='center', 
+            ax3.text(0.5, 0.5, 'No numeric columns found', ha='center', va='center',
                     color='white', fontsize=12, transform=ax3.transAxes)
             ax3.set_title('Numeric Features', color='white', fontsize=14, pad=20)
-        
+
         # Plot 4: Correlation Heatmap (if enough numeric columns)
-        ax4 = axes[1, 1]
+        ax4 = axes[3]
         if len(numeric_cols) >= 2:
             correlation = df[numeric_cols].corr()
             im = ax4.imshow(correlation, cmap='coolwarm', aspect='auto', vmin=-1, vmax=1)
@@ -225,7 +236,7 @@ def generate_visualization(df, target_column):
             ax4.set_yticklabels(numeric_cols, color='white', fontsize=8)
             plt.colorbar(im, ax=ax4).ax.tick_params(colors='white')
         else:
-            ax4.text(0.5, 0.5, 'Insufficient numeric columns\nfor correlation matrix', 
+            ax4.text(0.5, 0.5, 'Insufficient numeric columns\nfor correlation matrix',
                     ha='center', va='center', color='white', fontsize=12, transform=ax4.transAxes)
             ax4.set_title('Correlation Matrix', color='white', fontsize=14, pad=20)
         
@@ -466,22 +477,102 @@ def get_columns():
 
 @app.route('/export', methods=['POST'])
 def export_report():
-    """Export the report as markdown file."""
+    """Export the report in various formats."""
     report = request.form.get('report', '')
+    format_type = request.form.get('format', 'md').lower()
+
     if not report:
         return "No report to export", 400
-    
-    # Create a markdown file
-    response = BytesIO()
-    response.write(report.encode('utf-8'))
-    response.seek(0)
-    
-    return send_file(
-        response,
-        as_attachment=True,
-        download_name='ml_analysis_report.md',
-        mimetype='text/markdown'
-    )
+
+    if format_type == 'md':
+        # Create a markdown file
+        response = BytesIO()
+        response.write(report.encode('utf-8'))
+        response.seek(0)
+
+        return send_file(
+            response,
+            as_attachment=True,
+            download_name='ml_analysis_report.md',
+            mimetype='text/markdown'
+        )
+
+
+
+    elif format_type == 'pdf':
+        # Create a PDF document using FPDF
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Arial", size=16, style='B')
+        pdf.cell(200, 10, txt="ML Analysis Report", ln=True, align='C')
+        pdf.ln(10)
+
+        pdf.set_font("Arial", size=12)
+
+        # Split report into lines and process
+        lines = report.split('\n')
+
+        for line in lines:
+            line = line.strip()
+            if line.startswith('# '):
+                # Main heading
+                pdf.set_font("Arial", size=14, style='B')
+                pdf.cell(200, 10, txt=line[2:], ln=True)
+                pdf.set_font("Arial", size=12)
+                pdf.ln(5)
+            elif line.startswith('## '):
+                # Sub heading
+                pdf.set_font("Arial", size=13, style='B')
+                pdf.cell(200, 10, txt=line[3:], ln=True)
+                pdf.set_font("Arial", size=12)
+                pdf.ln(3)
+            elif line.startswith('### '):
+                # Sub-sub heading
+                pdf.set_font("Arial", size=12, style='B')
+                pdf.cell(200, 10, txt=line[4:], ln=True)
+                pdf.set_font("Arial", size=12)
+                pdf.ln(3)
+            elif line.startswith('- ') or line.startswith('* '):
+                # Bullet point
+                pdf.cell(200, 10, txt='• ' + line[2:], ln=True)
+            elif line.startswith('1. ') or line.startswith('2. ') or line.startswith('3. ') or line.startswith('4. ') or line.startswith('5. '):
+                # Numbered list
+                pdf.cell(200, 10, txt=line, ln=True)
+            elif line == '':
+                # Empty line
+                pdf.ln(5)
+            else:
+                # Regular text - handle long lines
+                if len(line) > 80:
+                    # Split long lines
+                    words = line.split()
+                    current_line = ""
+                    for word in words:
+                        if len(current_line + " " + word) < 80:
+                            current_line += " " + word if current_line else word
+                        else:
+                            if current_line:
+                                pdf.cell(200, 10, txt=current_line, ln=True)
+                            current_line = word
+                    if current_line:
+                        pdf.cell(200, 10, txt=current_line, ln=True)
+                else:
+                    pdf.cell(200, 10, txt=line, ln=True)
+
+        # Save to BytesIO
+        response = BytesIO()
+        pdf.output(response)
+        response.seek(0)
+
+        return send_file(
+            response,
+            as_attachment=True,
+            download_name='ml_analysis_report.pdf',
+            mimetype='application/pdf'
+        )
+
+    else:
+        return "Unsupported format", 400
 
 @app.route('/test_api', methods=['GET'])
 def test_api():

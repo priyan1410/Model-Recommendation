@@ -228,16 +228,6 @@
                         <div class="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></div>
                         <span class="text-sm">Checking API...</span>
                     </div>
-                    <div class="flex gap-2">
-                        <button onclick="testAPI()"
-                            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm">
-                            <i class="fas fa-plug mr-2"></i>Test API
-                        </button>
-                        <button onclick="showModels()"
-                            class="px-4 py-2 bg-blue-900 hover:bg-blue-800 rounded-lg text-sm">
-                            <i class="fas fa-list mr-2"></i>Models
-                        </button>
-                    </div>
                 </div>
             </div>
         </header>
@@ -264,10 +254,6 @@
                         </div>
 
                         <div id="fileInfo"></div>
-
-                        <button onclick="uploadFile()" id="uploadBtn" class="btn-primary w-full" disabled>
-                            <i class="fas fa-upload mr-2"></i>Upload Dataset
-                        </button>
                     </div>
                 </div>
 
@@ -346,19 +332,38 @@
                     </div>
                 </div>
 
-                <!-- Visualization -->
-                <div id="visualizationSection" class="glass-card p-6 hidden">
+                <!-- Report Section -->
+                <div class="glass-card p-8 h-[600px]">
                     <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-xl font-bold">Data Insights</h2>
-                        <span id="targetInfo" class="text-sm text-slate-400"></span>
+                        <h2 class="text-xl font-bold">AI Analysis Report</h2>
+                        <button onclick="exportReport()" id="exportBtn"
+                            class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-white text-sm hidden">
+                            <i class="fas fa-download mr-2"></i>Export
+                        </button>
                     </div>
-                    <div class="bg-slate-900 rounded-xl p-4">
-                        <img id="visualizationImage" class="w-full rounded-lg" alt="Data Visualization">
+
+                    <div id="reportContainer" class="h-[calc(100%-120px)] overflow-y-auto">
+                        <div id="reportPlaceholder"
+                            class="h-full flex flex-col items-center justify-center text-center p-8">
+                            <div class="relative mb-6">
+                                <div
+                                    class="w-24 h-24 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin">
+                                </div>
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <i class="fas fa-lightbulb text-3xl text-blue-400"></i>
+                                </div>
+                            </div>
+                            <h3 class="text-xl font-semibold text-slate-300 mb-3">Ready for Analysis</h3>
+                            <p class="text-slate-500">Upload your dataset and select a target variable to generate
+                                AI-powered machine learning recommendations.</p>
+                        </div>
+
+                        <div id="reportContent" class="markdown-content p-4 hidden"></div>
                     </div>
                 </div>
             </div>
 
-            <!-- Right Panel - Report -->
+            <!-- Right Panel - Visualization -->
             <div class="space-y-8">
                 <!-- Status Panel -->
                 <div class="glass-card p-6">
@@ -382,33 +387,14 @@
                     </div>
                 </div>
 
-                <!-- Report Section -->
-                <div class="glass-card p-6 h-full">
+                <!-- Visualization -->
+                <div id="visualizationSection" class="glass-card p-6 hidden">
                     <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-xl font-bold">AI Analysis Report</h2>
-                        <button onclick="exportReport()" id="exportBtn"
-                            class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-white text-sm hidden">
-                            <i class="fas fa-download mr-2"></i>Export
-                        </button>
+                        <h2 class="text-xl font-bold">Data Insights</h2>
+                        <span id="targetInfo" class="text-sm text-slate-400"></span>
                     </div>
-
-                    <div id="reportContainer" class="h-[calc(100vh-300px)] overflow-y-auto">
-                        <div id="reportPlaceholder"
-                            class="h-full flex flex-col items-center justify-center text-center p-8">
-                            <div class="relative mb-6">
-                                <div
-                                    class="w-24 h-24 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin">
-                                </div>
-                                <div class="absolute inset-0 flex items-center justify-center">
-                                    <i class="fas fa-lightbulb text-3xl text-blue-400"></i>
-                                </div>
-                            </div>
-                            <h3 class="text-xl font-semibold text-slate-300 mb-3">Ready for Analysis</h3>
-                            <p class="text-slate-500">Upload your dataset and select a target variable to generate
-                                AI-powered machine learning recommendations.</p>
-                        </div>
-
-                        <div id="reportContent" class="markdown-content p-4 hidden"></div>
+                    <div class="bg-slate-900 rounded-xl p-4">
+                        <img id="visualizationImage" class="w-full rounded-lg" alt="Data Visualization">
                     </div>
                 </div>
             </div>
@@ -515,9 +501,11 @@
                     </div>
                 `;
 
-                uploadBtn.disabled = false;
                 currentFile = file;
                 updateStatus();
+
+                // Auto-upload the file
+                uploadFile();
             }
         }
 
@@ -531,9 +519,22 @@
             formData.append('dataset', fileInput.files[0]);
             formData.append('action', 'upload');
 
-            // Show loading
-            uploadBtn.innerHTML = '<div class="loading mr-2"></div> Uploading...';
-            uploadBtn.disabled = true;
+            // Show loading in file info area
+            const fileInfoDiv = document.getElementById('fileInfo');
+            const originalContent = fileInfoDiv.innerHTML;
+            fileInfoDiv.innerHTML = `
+                <div class="p-4 bg-slate-900/50 rounded-lg">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="loading"></div>
+                            <div>
+                                <p class="font-medium">Uploading...</p>
+                                <p class="text-sm text-slate-400">Processing your file</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
 
             try {
                 const response = await fetch('/', {
@@ -549,17 +550,30 @@
                     updateColumnSelect(data.columns);
                     showPreviewTable(data.preview);
 
+                    // Update file info to show success
+                    fileInfoDiv.innerHTML = `
+                        <div class="p-4 bg-green-900/20 border border-green-500/30 rounded-lg">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-check-circle text-green-400 text-xl"></i>
+                                <div>
+                                    <p class="font-medium text-green-400">Upload Complete</p>
+                                    <p class="text-sm text-green-300">${data.columns.length} columns found</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
                     showToast('File uploaded successfully!', 'success');
                     updateStatus();
                 } else {
                     showToast(data.error || 'Upload failed', 'error');
-                    uploadBtn.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload Dataset';
-                    uploadBtn.disabled = false;
+                    // Restore original file info
+                    fileInfoDiv.innerHTML = originalContent;
                 }
             } catch (error) {
                 showToast('Upload error: ' + error.message, 'error');
-                uploadBtn.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload Dataset';
-                uploadBtn.disabled = false;
+                // Restore original file info
+                fileInfoDiv.innerHTML = originalContent;
             }
         }
 
@@ -663,11 +677,24 @@
             analyzeBtn.disabled = true;
             progressSection.classList.remove('hidden');
 
+            // Simulate progress updates
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress > 90) progress = 90;
+                progressBar.style.width = progress + '%';
+                progressText.textContent = Math.round(progress) + '% - Processing data...';
+            }, 500);
+
             try {
                 const response = await fetch('/', {
                     method: 'POST',
                     body: formData
                 });
+
+                clearInterval(progressInterval);
+                progressBar.style.width = '100%';
+                progressText.textContent = '100% - Analysis complete!';
 
                 const data = await response.json();
 
@@ -689,11 +716,16 @@
                     showToast(data.error || 'Analysis failed', 'error');
                 }
             } catch (error) {
+                clearInterval(progressInterval);
                 showToast('Error: ' + error.message, 'error');
             } finally {
-                analyzeBtn.innerHTML = '<i class="fas fa-brain mr-2"></i>Generate AI Analysis';
-                analyzeBtn.disabled = false;
-                progressSection.classList.add('hidden');
+                setTimeout(() => {
+                    analyzeBtn.innerHTML = '<i class="fas fa-brain mr-2"></i>Generate AI Analysis';
+                    analyzeBtn.disabled = false;
+                    progressSection.classList.add('hidden');
+                    progressBar.style.width = '0%';
+                    progressText.textContent = 'Please wait';
+                }, 1000);
             }
         }
 
@@ -703,7 +735,7 @@
             reportContent.classList.remove('hidden');
         }
 
-        async function exportReport() {
+        async function exportReport(format) {
             if (!currentReport) {
                 showToast('No report to export', 'error');
                 return;
@@ -713,12 +745,18 @@
             form.method = 'POST';
             form.action = '/export';
 
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = 'report';
-            input.value = currentReport;
+            const reportInput = document.createElement('input');
+            reportInput.type = 'hidden';
+            reportInput.name = 'report';
+            reportInput.value = currentReport;
 
-            form.appendChild(input);
+            const formatInput = document.createElement('input');
+            formatInput.type = 'hidden';
+            formatInput.name = 'format';
+            formatInput.value = format;
+
+            form.appendChild(reportInput);
+            form.appendChild(formatInput);
             document.body.appendChild(form);
             form.submit();
         }
@@ -750,8 +788,6 @@
                         notesInput.value = '';
 
                         // Reset buttons
-                        uploadBtn.disabled = true;
-                        uploadBtn.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload Dataset';
                         visualizeBtn.disabled = true;
                         analyzeBtn.disabled = true;
 
