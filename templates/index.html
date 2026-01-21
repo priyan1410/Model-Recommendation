@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML Consultant AI | Data Science Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        :root {
+            --primary: #3b82f6;
+            --secondary: #8b5cf6;
+            --accent: #10b981;
+            --dark: #0f172a;
+            --darker: #020617;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f1f5f9;
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            font-weight: 600;
+            padding: 12px 24px;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .drop-zone {
+            border: 2px dashed #475569;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .table-container {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .data-table th {
+            background: rgba(59, 130, 246, 0.2);
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #e2e8f0;
+            border-bottom: 2px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .data-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+        }
+
+        .data-table tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .markdown-content {
+            line-height: 1.7;
+        }
+
+        .markdown-content h1 {
+            color: var(--primary);
+            font-size: 1.8em;
+            margin-top: 1em;
+            margin-bottom: 0.8em;
+            font-weight: 700;
+            border-bottom: 2px solid rgba(59, 130, 246, 0.3);
+            padding-bottom: 0.3em;
+        }
+
+        .markdown-content h2 {
+            color: var(--secondary);
+            font-size: 1.5em;
+            margin-top: 1.3em;
+            margin-bottom: 0.6em;
+            font-weight: 600;
+        }
+
+        .markdown-content h3 {
+            color: var(--accent);
+            font-size: 1.2em;
+            margin-top: 1.1em;
+            margin-bottom: 0.5em;
+            font-weight: 600;
+        }
+
+        .markdown-content p {
+            margin-bottom: 1em;
+            color: #cbd5e1;
+        }
+
+        .markdown-content ul,
+        .markdown-content ol {
+            margin-left: 1.5em;
+            margin-bottom: 1em;
+        }
+
+        .markdown-content li {
+            margin-bottom: 0.5em;
+            color: #cbd5e1;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--primary);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 16px 24px;
+            border-radius: 10px;
+            color: white;
+            font-weight: 500;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+            max-width: 400px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .toast.success {
+            background: rgba(16, 185, 129, 0.95);
+            border-left: 4px solid #10b981;
+        }
+
+        .toast.error {
+            background: rgba(239, 68, 68, 0.95);
+            border-left: 4px solid #ef4444;
+        }
+
+        .toast.info {
+            background: rgba(59, 130, 246, 0.95);
+            border-left: 4px solid #3b82f6;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <!-- Header -->
+        <header class="mb-12">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+                <div class="flex items-center gap-4">
+                    <div
+                        class="w-14 h-14 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center">
+                        <i class="fas fa-robot text-2xl text-white"></i>
+                    </div>
+                    <div>
+                        <h1
+                            class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                            ML Consultant AI
+                        </h1>
+                        <p class="text-slate-400 mt-1">AI-Powered Data Science Assistant</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div id="apiStatus" class="px-4 py-2 glass-card flex items-center gap-2">
+                        <div class="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></div>
+                        <span class="text-sm">Checking API...</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="testAPI()"
+                            class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm">
+                            <i class="fas fa-plug mr-2"></i>Test API
+                        </button>
+                        <button onclick="showModels()"
+                            class="px-4 py-2 bg-blue-900 hover:bg-blue-800 rounded-lg text-sm">
+                            <i class="fas fa-list mr-2"></i>Models
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left Panel - Controls -->
+            <div class="lg:col-span-2 space-y-8">
+                <!-- Step 1: Upload -->
+                <div class="glass-card p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div
+                            class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">
+                            1</div>
+                        <h2 class="text-xl font-bold">Upload Dataset</h2>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div id="dropZone" class="drop-zone">
+                            <i class="fas fa-cloud-upload-alt text-4xl text-slate-500 mb-4"></i>
+                            <p class="text-slate-300 font-medium mb-2">Drag & Drop your CSV or Excel file</p>
+                            <p class="text-slate-500 text-sm">or click to browse (Max 16MB)</p>
+                            <input type="file" id="fileInput" class="hidden" accept=".csv,.xlsx,.xls">
+                        </div>
+
+                        <div id="fileInfo"></div>
+
+                        <button onclick="uploadFile()" id="uploadBtn" class="btn-primary w-full" disabled>
+                            <i class="fas fa-upload mr-2"></i>Upload Dataset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Target Selection -->
+                <div class="glass-card p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div
+                            class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-white font-bold">
+                            2</div>
+                        <h2 class="text-xl font-bold">Select Target Variable</h2>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="flex gap-4">
+                            <select id="targetSelect"
+                                class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                disabled>
+                                <option value="">Select target column...</option>
+                            </select>
+                            <button onclick="visualizeData()" id="visualizeBtn" class="btn-primary px-8" disabled>
+                                <i class="fas fa-chart-bar mr-2"></i>Visualize
+                            </button>
+                        </div>
+
+                        <div>
+                            <label class="block text-slate-300 mb-2">Additional Notes (Optional)</label>
+                            <textarea id="notesInput" rows="3"
+                                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                placeholder="Any specific requirements, business context, or constraints..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Analyze -->
+                <div class="glass-card p-6">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div
+                            class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white font-bold">
+                            3</div>
+                        <h2 class="text-xl font-bold">Generate ML Analysis</h2>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="flex gap-4">
+                            <button onclick="analyzeData()" id="analyzeBtn" class="btn-primary flex-1" disabled>
+                                <i class="fas fa-brain mr-2"></i>Generate AI Analysis
+                            </button>
+                            <button onclick="clearAll()"
+                                class="px-6 py-3 bg-slate-800 hover:bg-slate-700 rounded-lg font-medium text-white">
+                                <i class="fas fa-redo mr-2"></i>Reset
+                            </button>
+                        </div>
+
+                        <div id="progressSection" class="hidden">
+                            <div class="flex justify-between text-sm text-slate-400 mb-2">
+                                <span>Processing with Gemini AI...</span>
+                                <span id="progressText">Please wait</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                <div id="progressBar"
+                                    class="h-full bg-gradient-to-r from-blue-500 to-purple-500 animate-pulse"
+                                    style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Preview -->
+                <div id="dataPreviewSection" class="glass-card p-6 hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold">Data Preview</h2>
+                        <span id="dataStats" class="text-sm text-slate-400"></span>
+                    </div>
+                    <div class="table-container">
+                        <div id="previewTable" class="overflow-x-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Visualization -->
+                <div id="visualizationSection" class="glass-card p-6 hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold">Data Insights</h2>
+                        <span id="targetInfo" class="text-sm text-slate-400"></span>
+                    </div>
+                    <div class="bg-slate-900 rounded-xl p-4">
+                        <img id="visualizationImage" class="w-full rounded-lg" alt="Data Visualization">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Report -->
+            <div class="space-y-8">
+                <!-- Report Section -->
+                <div class="glass-card p-6 h-full">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold">AI Analysis Report</h2>
+                        <button onclick="exportReport()" id="exportBtn"
+                            class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-white text-sm hidden">
+                            <i class="fas fa-download mr-2"></i>Export
+                        </button>
+                    </div>
+
+                    <div id="reportContainer" class="h-[calc(100vh-300px)] overflow-y-auto">
+                        <div id="reportPlaceholder"
+                            class="h-full flex flex-col items-center justify-center text-center p-8">
+                            <div class="relative mb-6">
+                                <div
+                                    class="w-24 h-24 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin">
+                                </div>
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <i class="fas fa-lightbulb text-3xl text-blue-400"></i>
+                                </div>
+                            </div>
+                            <h3 class="text-xl font-semibold text-slate-300 mb-3">Ready for Analysis</h3>
+                            <p class="text-slate-500">Upload your dataset and select a target variable to generate
+                                AI-powered machine learning recommendations.</p>
+                        </div>
+
+                        <div id="reportContent" class="markdown-content p-4 hidden"></div>
+                    </div>
+                </div>
+
+                <!-- Status Panel -->
+                <div class="glass-card p-6">
+                    <h3 class="font-bold mb-4 flex items-center gap-2">
+                        <i class="fas fa-info-circle text-blue-400"></i>
+                        Status Information
+                    </h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">File Uploaded</span>
+                            <span id="statusFile" class="font-medium text-slate-300">No</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">Target Selected</span>
+                            <span id="statusTarget" class="font-medium text-slate-300">No</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">API Status</span>
+                            <span id="statusAPI" class="font-medium text-yellow-400">Checking...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-12 pt-8 border-t border-slate-800 text-center text-sm text-slate-500">
+            <p>ML Consultant AI • Powered by Google Gemini • <span id="version">v2.0.0</span></p>
+            <p class="mt-2 text-xs">Upload your data and get instant ML architecture recommendations</p>
+        </footer>
+    </div>
+
+    <script>
+        // DOM Elements
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const fileInfo = document.getElementById('fileInfo');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const targetSelect = document.getElementById('targetSelect');
+        const visualizeBtn = document.getElementById('visualizeBtn');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const exportBtn = document.getElementById('exportBtn');
+        const previewTable = document.getElementById('previewTable');
+        const dataPreviewSection = document.getElementById('dataPreviewSection');
+        const visualizationSection = document.getElementById('visualizationSection');
+        const visualizationImage = document.getElementById('visualizationImage');
+        const reportContent = document.getElementById('reportContent');
+        const reportPlaceholder = document.getElementById('reportPlaceholder');
+        const progressSection = document.getElementById('progressSection');
+        const progressText = document.getElementById('progressText');
+        const progressBar = document.getElementById('progressBar');
+        const notesInput = document.getElementById('notesInput');
+        const dataStats = document.getElementById('dataStats');
+        const targetInfo = document.getElementById('targetInfo');
+        const apiStatus = document.getElementById('apiStatus');
+
+        // Status elements
+        const statusFile = document.getElementById('statusFile');
+        const statusTarget = document.getElementById('statusTarget');
+        const statusAPI = document.getElementById('statusAPI');
+
+        let currentFile = null;
+        let currentColumns = [];
+        let currentReport = null;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            checkAPIStatus();
+            updateStatus();
+        });
+
+        function setupEventListeners() {
+            // File upload handling
+            dropZone.addEventListener('click', () => fileInput.click());
+            dropZone.addEventListener('dragover', handleDragOver);
+            dropZone.addEventListener('dragleave', handleDragLeave);
+            dropZone.addEventListener('drop', handleDrop);
+            fileInput.addEventListener('change', handleFileSelect);
+
+            // Target select change
+            targetSelect.addEventListener('change', () => {
+                visualizeBtn.disabled = !targetSelect.value;
+                analyzeBtn.disabled = !targetSelect.value;
+                updateStatus();
+            });
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        }
+
+        function handleDragLeave() {
+            dropZone.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                handleFileSelect();
+            }
+        }
+
+        function handleFileSelect() {
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const fileSize = (file.size / 1024 / 1024).toFixed(2);
+
+                fileInfo.innerHTML = `
+                    <div class="p-4 bg-slate-900/50 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-file-excel text-blue-400 text-xl"></i>
+                                <div>
+                                    <p class="font-medium">${file.name}</p>
+                                    <p class="text-sm text-slate-400">${fileSize} MB • ${file.type || 'Unknown type'}</p>
+                                </div>
+                            </div>
+                            <div class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                        </div>
+                    </div>
+                `;
+
+                uploadBtn.disabled = false;
+                currentFile = file;
+                updateStatus();
+            }
+        }
+
+        async function uploadFile() {
+            if (!fileInput.files.length) {
+                showToast('Please select a file first', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('dataset', fileInput.files[0]);
+            formData.append('action', 'upload');
+
+            // Show loading
+            uploadBtn.innerHTML = '<div class="loading mr-2"></div> Uploading...';
+            uploadBtn.disabled = true;
+
+            try {
+                const response = await fetch('/', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Update UI with file info
+                    currentColumns = data.columns;
+                    updateColumnSelect(data.columns);
+                    showPreviewTable(data.preview);
+
+                    showToast('File uploaded successfully!', 'success');
+                    updateStatus();
+                } else {
+                    showToast(data.error || 'Upload failed', 'error');
+                    uploadBtn.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload Dataset';
+                    uploadBtn.disabled = false;
+                }
+            } catch (error) {
+                showToast('Upload error: ' + error.message, 'error');
+                uploadBtn.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload Dataset';
+                uploadBtn.disabled = false;
+            }
+        }
+
+        function updateColumnSelect(columns) {
+            targetSelect.innerHTML = '<option value="">Select target column...</option>';
+            columns.forEach(col => {
+                const option = document.createElement('option');
+                option.value = col;
+                option.textContent = col;
+                targetSelect.appendChild(option);
+            });
+            targetSelect.disabled = false;
+        }
+
+        function showPreviewTable(previewData) {
+            if (!previewData || previewData.length === 0) return;
+
+            // Create table headers
+            const headers = Object.keys(previewData[0]);
+            let tableHTML = '<table class="data-table">';
+            tableHTML += '<thead><tr>';
+            headers.forEach(header => {
+                tableHTML += `<th>${header}</th>`;
+            });
+            tableHTML += '</tr></thead>';
+
+            // Create table rows
+            tableHTML += '<tbody>';
+            previewData.forEach(row => {
+                tableHTML += '<tr>';
+                headers.forEach(header => {
+                    const value = row[header];
+                    tableHTML += `<td>${value !== null && value !== undefined ? value : '<span class="text-slate-500">null</span>'}</td>`;
+                });
+                tableHTML += '</tr>';
+            });
+            tableHTML += '</tbody></table>';
+
+            previewTable.innerHTML = tableHTML;
+            dataPreviewSection.classList.remove('hidden');
+
+            // Update stats
+            dataStats.textContent = `${previewData.length} rows preview • ${headers.length} columns`;
+        }
+
+        async function visualizeData() {
+            const target = targetSelect.value;
+            if (!target) {
+                showToast('Please select a target column', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('target', target);
+            formData.append('action', 'visualize');
+
+            // Show loading
+            visualizeBtn.innerHTML = '<div class="loading mr-2"></div> Visualizing...';
+            visualizeBtn.disabled = true;
+
+            try {
+                const response = await fetch('/', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    visualizationImage.src = `data:image/png;base64,${data.visualization}`;
+                    visualizationSection.classList.remove('hidden');
+                    targetInfo.textContent = `Target: ${target}`;
+                    showToast('Visualization generated!', 'success');
+                } else {
+                    showToast(data.error || 'Visualization failed', 'error');
+                }
+            } catch (error) {
+                showToast('Error: ' + error.message, 'error');
+            } finally {
+                visualizeBtn.innerHTML = '<i class="fas fa-chart-bar mr-2"></i>Visualize';
+                visualizeBtn.disabled = false;
+            }
+        }
+
+        async function analyzeData() {
+            const target = targetSelect.value;
+            const notes = notesInput.value;
+
+            if (!target) {
+                showToast('Please select a target column', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('target', target);
+            formData.append('additional_params', notes);
+            formData.append('action', 'analyze');
+
+            // Show loading and progress
+            analyzeBtn.innerHTML = '<div class="loading mr-2"></div> Analyzing...';
+            analyzeBtn.disabled = true;
+            progressSection.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // Update visualization if available
+                    if (data.visualization) {
+                        visualizationImage.src = `data:image/png;base64,${data.visualization}`;
+                        visualizationSection.classList.remove('hidden');
+                        targetInfo.textContent = `Target: ${target}`;
+                    }
+
+                    // Show report
+                    currentReport = data.report;
+                    showReport(data.report);
+                    exportBtn.classList.remove('hidden');
+
+                    showToast('Analysis completed successfully!', 'success');
+                } else {
+                    showToast(data.error || 'Analysis failed', 'error');
+                }
+            } catch (error) {
+                showToast('Error: ' + error.message, 'error');
+            } finally {
+                analyzeBtn.innerHTML = '<i class="fas fa-brain mr-2"></i>Generate AI Analysis';
+                analyzeBtn.disabled = false;
+                progressSection.classList.add('hidden');
+            }
+        }
+
+        function showReport(report) {
+            reportPlaceholder.classList.add('hidden');
+            reportContent.innerHTML = report;
+            reportContent.classList.remove('hidden');
+        }
+
+        async function exportReport() {
+            if (!currentReport) {
+                showToast('No report to export', 'error');
+                return;
+            }
+
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/export';
+
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'report';
+            input.value = currentReport;
+
+            form.appendChild(input);
+            document.body.appendChild(form);
+            form.submit();
+        }
+
+        async function clearAll() {
+            if (confirm('Clear all data and start over?')) {
+                try {
+                    const response = await fetch('/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                        },
+                        body: 'action=clear'
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        // Reset UI
+                        fileInput.value = '';
+                        fileInfo.innerHTML = '';
+                        targetSelect.innerHTML = '<option value="">Select target column...</option>';
+                        targetSelect.disabled = true;
+                        previewTable.innerHTML = '';
+                        dataPreviewSection.classList.add('hidden');
+                        visualizationSection.classList.add('hidden');
+                        reportContent.classList.add('hidden');
+                        reportPlaceholder.classList.remove('hidden');
+                        exportBtn.classList.add('hidden');
+                        notesInput.value = '';
+
+                        // Reset buttons
+                        uploadBtn.disabled = true;
+                        uploadBtn.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload Dataset';
+                        visualizeBtn.disabled = true;
+                        analyzeBtn.disabled = true;
+
+                        // Reset state
+                        currentFile = null;
+                        currentColumns = [];
+                        currentReport = null;
+
+                        showToast('All data cleared', 'success');
+                        updateStatus();
+                    }
+                } catch (error) {
+                    showToast('Error clearing data: ' + error.message, 'error');
+                }
+            }
+        }
+
+        async function checkAPIStatus() {
+            try {
+                const response = await fetch('/test_api');
+                const data = await response.json();
+
+                if (data.success) {
+                    statusAPI.textContent = 'Connected';
+                    statusAPI.className = 'font-medium text-green-400';
+                    apiStatus.innerHTML = '<div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div><span class="text-sm">API Connected</span>';
+                } else {
+                    statusAPI.textContent = 'Failed';
+                    statusAPI.className = 'font-medium text-red-400';
+                    apiStatus.innerHTML = '<div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div><span class="text-sm">API Error</span>';
+                    showToast('API Connection Failed: ' + data.error, 'error');
+                }
+            } catch (error) {
+                statusAPI.textContent = 'Offline';
+                statusAPI.className = 'font-medium text-red-400';
+                apiStatus.innerHTML = '<div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div><span class="text-sm">API Offline</span>';
+            }
+        }
+
+        async function testAPI() {
+            try {
+                const response = await fetch('/test_api');
+                const data = await response.json();
+
+                if (data.success) {
+                    showToast('✅ API is working! Response: ' + data.response, 'success');
+                } else {
+                    showToast('❌ API Error: ' + data.error, 'error');
+                }
+            } catch (error) {
+                showToast('❌ Test failed: ' + error.message, 'error');
+            }
+        }
+
+        async function showModels() {
+            try {
+                const response = await fetch('/list_models');
+                const data = await response.json();
+
+                if (data.success) {
+                    let message = 'Available Models:\n\n';
+                    data.models.forEach(model => {
+                        message += `📊 ${model.display_name || model.name}\n`;
+                        message += `   Methods: ${model.supported_methods.join(', ')}\n\n`;
+                    });
+
+                    alert(message);
+                } else {
+                    alert('Could not fetch models: ' + data.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function updateStatus() {
+            statusFile.textContent = currentFile ? 'Yes' : 'No';
+            statusFile.className = currentFile ? 'font-medium text-green-400' : 'font-medium text-slate-300';
+
+            statusTarget.textContent = targetSelect.value ? 'Yes' : 'No';
+            statusTarget.className = targetSelect.value ? 'font-medium text-green-400' : 'font-medium text-slate-300';
+        }
+
+        function showToast(message, type = 'info') {
+            // Remove existing toasts
+            document.querySelectorAll('.toast').forEach(toast => toast.remove());
+
+            // Create new toast
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+
+            document.body.appendChild(toast);
+
+            // Remove toast after 5 seconds
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.remove();
+                }
+            }, 5000);
+        }
+    </script>
+</body>
+
+</html>
