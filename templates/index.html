@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ML Consultant AI | Data Science Assistant</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -359,6 +360,28 @@
 
             <!-- Right Panel - Report -->
             <div class="space-y-8">
+                <!-- Status Panel -->
+                <div class="glass-card p-6">
+                    <h3 class="font-bold mb-4 flex items-center gap-2">
+                        <i class="fas fa-info-circle text-blue-400"></i>
+                        Status Information
+                    </h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">File Uploaded</span>
+                            <span id="statusFile" class="font-medium text-slate-300">No</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">Target Selected</span>
+                            <span id="statusTarget" class="font-medium text-slate-300">No</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">API Status</span>
+                            <span id="statusAPI" class="font-medium text-yellow-400">Checking...</span>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Report Section -->
                 <div class="glass-card p-6 h-full">
                     <div class="flex justify-between items-center mb-6">
@@ -386,28 +409,6 @@
                         </div>
 
                         <div id="reportContent" class="markdown-content p-4 hidden"></div>
-                    </div>
-                </div>
-
-                <!-- Status Panel -->
-                <div class="glass-card p-6">
-                    <h3 class="font-bold mb-4 flex items-center gap-2">
-                        <i class="fas fa-info-circle text-blue-400"></i>
-                        Status Information
-                    </h3>
-                    <div class="space-y-3">
-                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
-                            <span class="text-slate-400">File Uploaded</span>
-                            <span id="statusFile" class="font-medium text-slate-300">No</span>
-                        </div>
-                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
-                            <span class="text-slate-400">Target Selected</span>
-                            <span id="statusTarget" class="font-medium text-slate-300">No</span>
-                        </div>
-                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
-                            <span class="text-slate-400">API Status</span>
-                            <span id="statusAPI" class="font-medium text-yellow-400">Checking...</span>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -698,7 +699,7 @@
 
         function showReport(report) {
             reportPlaceholder.classList.add('hidden');
-            reportContent.innerHTML = report;
+            reportContent.innerHTML = marked.parse(report);
             reportContent.classList.remove('hidden');
         }
 
