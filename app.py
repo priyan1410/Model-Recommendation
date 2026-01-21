@@ -1,10 +1,11 @@
 import os
 import pandas as pd
+import numpy as np
 import google.genai as genai
 from flask import Flask, render_template, request, jsonify, send_file, session
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
-from io import BytesIO
+from io import BytesIO, StringIO
 import base64
 import matplotlib
 matplotlib.use('Agg')
@@ -12,19 +13,86 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import json
 from fpdf import FPDF
+import pickle
+import tempfile
+import shutil
+
+# ML Libraries
+from sklearn.model_selection import train_test_split, cross_val_score, GridSearchCV
+from sklearn.preprocessing import StandardScaler, LabelEncoder, OneHotEncoder
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, mean_squared_error, r2_score
+from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor
+from sklearn.linear_model import LogisticRegression, LinearRegression
+from sklearn.svm import SVC, SVR
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
+from sklearn.naive_bayes import GaussianNB
+from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
+import xgboost as xgb
+import lightgbm as lgb
+from imblearn.over_sampling import SMOTE
+from sklearn.feature_selection import SelectKBest, f_classif, mutual_info_classif
 
 # Load environment variables
 load_dotenv()
 
-# Configure Gemini
-API_KEY = os.getenv("GEMINI_API_KEY")
+# Configure Gemini - Auto-select working API key
+def select_working_api_key():
+    """Test multiple API keys and return the first working one."""
+    api_keys = []
+
+    # Collect all available API keys
+    for i in range(1, 10):  # Check for GEMINI_API_KEY, GEMINI_API_KEY_2, etc.
+        key_name = f"GEMINI_API_KEY" if i == 1 else f"GEMINI_API_KEY_{i}"
+        key_value = os.getenv(key_name)
+        if key_value:
+            api_keys.append((key_name, key_value))
+
+    if not api_keys:
+        print("ERROR: No GEMINI_API_KEY found in .env file!")
+        print("Please create a .env file with: GEMINI_API_KEY=your_key_here")
+        return None, None
+
+    print(f"Found {len(api_keys)} API key(s) to test...")
+
+    # Test each API key
+    for key_name, api_key in api_keys:
+        print(f"Testing {key_name}...")
+        try:
+            # Test the API key with a simple request
+            test_client = genai.Client(api_key=api_key)
+            response = test_client.models.generate_content(
+                model="models/gemini-2.5-flash",
+                contents="Test"
+            )
+
+            # If we get here, the API key works
+            print(f"✅ {key_name} is working and has quota available!")
+            return api_key, key_name
+
+        except Exception as e:
+            error_str = str(e)
+            if "429" in error_str and "RESOURCE_EXHAUSTED" in error_str:
+                print(f"❌ {key_name} has quota exhausted, skipping...")
+            else:
+                print(f"❌ {key_name} failed: {error_str[:100]}..., skipping...")
+
+    print("ERROR: No working API keys found with available quota!")
+    return None, None
+
+# Select working API key
+API_KEY, SELECTED_KEY_NAME = select_working_api_key()
+
 if not API_KEY:
-    print("ERROR: GEMINI_API_KEY not found in .env file!")
-    print("Please create a .env file with: GEMINI_API_KEY=your_key_here")
+    print("Please check your API keys and try again.")
+    client = None
 else:
-    print(f"API Key found: {API_KEY[:10]}...")
-    print(f"Full API Key: {API_KEY}")
-    # Initialize client with API key
+    print(f"Selected working API key: {SELECTED_KEY_NAME}")
+    # Initialize client with selected API key
     client = genai.Client(api_key=API_KEY)
 
     # List available models
@@ -40,9 +108,13 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "ml-consultant-secret-key")
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
+app.config['MODEL_FOLDER'] = 'models'
+app.config['PREPROCESSED_FOLDER'] = 'preprocessed'
 
-# Create uploads directory if it doesn't exist
+# Create necessary directories
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+os.makedirs(app.config['MODEL_FOLDER'], exist_ok=True)
+os.makedirs(app.config['PREPROCESSED_FOLDER'], exist_ok=True)
 
 # Allowed file extensions
 ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
@@ -50,8 +122,12 @@ ALLOWED_EXTENSIONS = {'csv', 'xlsx', 'xls'}
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-def analyze_with_gemini(df, target_column, notes=""):
+def analyze_with_gemini(df, target_column, notes="", ml_results=None):
     """Analyze dataset using Gemini AI."""
+    # Check if client is available
+    if client is None:
+        return "# API Configuration Error\n\nNo valid Gemini API keys found. Please check your .env file and ensure you have valid API keys from https://makersuite.google.com/app/apikey"
+
     try:
         # Prepare data summary
         summary = {
@@ -93,8 +169,31 @@ SAMPLE DATA (first 5 rows):
 
 USER NOTES:
 {notes if notes else "No additional notes provided."}
+"""
 
-Provide a comprehensive analysis in markdown format with these sections:
+        # Add ML results if available
+        if ml_results:
+            prompt += "\nACTUAL MODEL PERFORMANCE RESULTS:\n"
+            # Sort models by performance
+            sorted_models = []
+            for model_name, result in ml_results.items():
+                if 'error' not in result:
+                    if 'test_accuracy' in result['metrics']:
+                        score = result['metrics']['test_accuracy']
+                    elif 'test_r2' in result['metrics']:
+                        score = result['metrics']['test_r2']
+                    else:
+                        continue
+                    sorted_models.append((model_name, score, result))
+
+            sorted_models.sort(key=lambda x: x[1], reverse=True)
+
+            for i, (model_name, score, result) in enumerate(sorted_models[:5]):  # Top 5 models
+                prompt += f"{i+1}. {model_name}: {score:.4f}\n"
+
+            prompt += "\n"
+
+        prompt += """Provide a comprehensive analysis in markdown format with these sections:
 
 # 🎯 Problem Classification
 Determine if this is a classification, regression, clustering, or other ML problem.
@@ -106,9 +205,10 @@ Determine if this is a classification, regression, clustering, or other ML probl
 
 # 🤖 Model Recommendations
 ## Primary Model
-- Best algorithm for this problem
+- Best algorithm for this problem BASED ON THE ACTUAL PERFORMANCE RESULTS ABOVE
 - Why it's suitable
-## Alternative Models"""
+## Alternative Models
+- Other good performing models from the results"""
         
         # Generate response using the client
         response = client.models.generate_content(
@@ -151,6 +251,557 @@ Determine if this is a classification, regression, clustering, or other ML probl
             error_msg += "Please try again or contact support."
 
         return error_msg
+
+def preprocess_data(df, target_column):
+    """Preprocess data: handle missing values, balance, encode, scale."""
+    try:
+        df_processed = df.copy()
+        
+        # Store original column names and types
+        original_info = {
+            'columns': list(df.columns),
+            'dtypes': {col: str(dtype) for col, dtype in df.dtypes.items()},
+            'target': target_column,
+            'original_shape': df.shape
+        }
+        
+        # Separate target variable
+        if target_column not in df_processed.columns:
+            raise ValueError(f"Target column '{target_column}' not found in dataset")
+        
+        y = df_processed[target_column]
+        X = df_processed.drop(columns=[target_column])
+        
+        # Identify numerical and categorical columns
+        numeric_features = X.select_dtypes(include=['int64', 'float64']).columns.tolist()
+        categorical_features = X.select_dtypes(include=['object', 'category']).columns.tolist()
+        
+        # Preprocessing pipelines
+        numeric_transformer = Pipeline(steps=[
+            ('imputer', SimpleImputer(strategy='median')),
+            ('scaler', StandardScaler())
+        ])
+        
+        categorical_transformer = Pipeline(steps=[
+            ('imputer', SimpleImputer(strategy='most_frequent')),
+            ('onehot', OneHotEncoder(handle_unknown='ignore', sparse_output=False))
+        ])
+        
+        # Combine transformers
+        preprocessor = ColumnTransformer(
+            transformers=[
+                ('num', numeric_transformer, numeric_features),
+                ('cat', categorical_transformer, categorical_features)
+            ])
+        
+        # Fit and transform
+        X_processed = preprocessor.fit_transform(X)
+        
+        # Get feature names after one-hot encoding
+        feature_names = []
+        
+        # Numeric features
+        feature_names.extend(numeric_features)
+        
+        # Categorical features (one-hot encoded)
+        if categorical_features:
+            preprocessor.fit(X)  # Fit to get feature names
+            cat_transformer = preprocessor.named_transformers_['cat']
+            onehot = cat_transformer.named_steps['onehot']
+            cat_feature_names = onehot.get_feature_names_out(categorical_features)
+            feature_names.extend(cat_feature_names)
+        
+        # Handle target variable
+        if y.dtype in ['object', 'category']:
+            # Classification problem
+            le = LabelEncoder()
+            y_processed = le.fit_transform(y)
+            target_encoder = le
+            problem_type = 'classification'
+        else:
+            # Regression problem
+            y_processed = y.values
+            target_encoder = None
+            problem_type = 'regression'
+        
+        # Handle class imbalance for classification
+        if problem_type == 'classification' and len(np.unique(y_processed)) > 1:
+            # Check if imbalance exists
+            class_counts = np.bincount(y_processed)
+            imbalance_ratio = class_counts.max() / class_counts.min()
+            
+            if imbalance_ratio > 2:  # Significant imbalance
+                smote = SMOTE(random_state=42, k_neighbors=min(5, class_counts.min() - 1))
+                X_processed, y_processed = smote.fit_resample(X_processed, y_processed)
+                balancing_method = 'SMOTE'
+            else:
+                balancing_method = 'None (balanced)'
+        else:
+            balancing_method = 'Not applicable'
+        
+        # Feature selection if too many features
+        if X_processed.shape[1] > 50:
+            if problem_type == 'classification':
+                selector = SelectKBest(f_classif, k=min(50, X_processed.shape[1]))
+            else:
+                selector = SelectKBest(f_classif, k=min(50, X_processed.shape[1]))
+            X_processed = selector.fit_transform(X_processed, y_processed)
+            selected_features = feature_names[selector.get_support()]
+            feature_names = selected_features.tolist()
+            feature_selection = f'Top {len(feature_names)} features selected'
+        else:
+            feature_selection = 'All features retained'
+        
+        # Create processed DataFrame
+        processed_df = pd.DataFrame(X_processed, columns=feature_names)
+        processed_df[target_column] = y_processed
+        
+        # Store preprocessing artifacts
+        preprocessing_info = {
+            'original_info': original_info,
+            'preprocessor': preprocessor,
+            'target_encoder': target_encoder,
+            'problem_type': problem_type,
+            'balancing_method': balancing_method,
+            'feature_selection': feature_selection,
+            'numeric_features': numeric_features,
+            'categorical_features': categorical_features,
+            'processed_shape': processed_df.shape,
+            'missing_values_handled': True,
+            'scaling_applied': True,
+            'encoding_applied': True
+        }
+        
+        return processed_df, preprocessing_info
+        
+    except Exception as e:
+        raise Exception(f"Error in preprocessing: {str(e)}")
+
+def train_ml_models(X_train, y_train, X_test, y_test, problem_type):
+    """Train multiple ML models and return performance metrics."""
+    results = {}
+    
+    if problem_type == 'classification':
+        models = {
+            'Random Forest': RandomForestClassifier(random_state=42),
+            'Gradient Boosting': GradientBoostingClassifier(random_state=42),
+            'Logistic Regression': LogisticRegression(random_state=42, max_iter=1000),
+            'SVM': SVC(random_state=42, probability=True),
+            'Decision Tree': DecisionTreeClassifier(random_state=42),
+            'K-Nearest Neighbors': KNeighborsClassifier(),
+            'XGBoost': xgb.XGBClassifier(random_state=42, eval_metric='logloss'),
+            'LightGBM': lgb.LGBMClassifier(random_state=42)
+        }
+    else:  # regression
+        models = {
+            'Random Forest': RandomForestRegressor(random_state=42),
+            'Gradient Boosting': GradientBoostingRegressor(random_state=42),
+            'Linear Regression': LinearRegression(),
+            'SVM': SVR(),
+            'Decision Tree': DecisionTreeRegressor(random_state=42),
+            'K-Nearest Neighbors': KNeighborsRegressor(),
+            'XGBoost': xgb.XGBRegressor(random_state=42),
+            'LightGBM': lgb.LGBMRegressor(random_state=42)
+        }
+    
+    # Hyperparameter grids for tuning
+    param_grids = {
+        'Random Forest': {
+            'n_estimators': [50, 100, 200],
+            'max_depth': [None, 10, 20, 30],
+            'min_samples_split': [2, 5, 10]
+        },
+        'Gradient Boosting': {
+            'n_estimators': [50, 100, 200],
+            'learning_rate': [0.01, 0.1, 0.2],
+            'max_depth': [3, 5, 7]
+        },
+        'Logistic Regression': {
+            'C': [0.1, 1, 10],
+            'penalty': ['l2']
+        },
+        'SVM': {
+            'C': [0.1, 1, 10],
+            'kernel': ['rbf', 'linear']
+        },
+        'Decision Tree': {
+            'max_depth': [None, 10, 20, 30],
+            'min_samples_split': [2, 5, 10]
+        },
+        'K-Nearest Neighbors': {
+            'n_neighbors': [3, 5, 7, 9],
+            'weights': ['uniform', 'distance']
+        },
+        'XGBoost': {
+            'n_estimators': [50, 100, 200],
+            'learning_rate': [0.01, 0.1, 0.2],
+            'max_depth': [3, 5, 7]
+        },
+        'LightGBM': {
+            'n_estimators': [50, 100, 200],
+            'learning_rate': [0.01, 0.1, 0.2],
+            'num_leaves': [31, 50, 100]
+        }
+    }
+    
+    for model_name, model in models.items():
+        try:
+            print(f"Training {model_name}...")
+            
+            # Perform hyperparameter tuning with GridSearchCV
+            if model_name in param_grids:
+                grid_search = GridSearchCV(
+                    model,
+                    param_grids[model_name],
+                    cv=5,
+                    scoring='accuracy' if problem_type == 'classification' else 'r2',
+                    n_jobs=-1,
+                    verbose=0
+                )
+                
+                # Fit the model
+                grid_search.fit(X_train, y_train)
+                
+                # Get best model and parameters
+                best_model = grid_search.best_estimator_
+                best_params = grid_search.best_params_
+                cv_score = grid_search.best_score_
+                
+                # Make predictions
+                y_pred = best_model.predict(X_test)
+                y_pred_train = best_model.predict(X_train)
+                
+                # Calculate metrics
+                if problem_type == 'classification':
+                    test_accuracy = accuracy_score(y_test, y_pred)
+                    train_accuracy = accuracy_score(y_train, y_pred_train)
+                    precision = precision_score(y_test, y_pred, average='weighted', zero_division=0)
+                    recall = recall_score(y_test, y_pred, average='weighted', zero_division=0)
+                    f1 = f1_score(y_test, y_pred, average='weighted', zero_division=0)
+                    
+                    metrics = {
+                        'test_accuracy': round(test_accuracy, 4),
+                        'train_accuracy': round(train_accuracy, 4),
+                        'precision': round(precision, 4),
+                        'recall': round(recall, 4),
+                        'f1_score': round(f1, 4),
+                        'cv_score': round(cv_score, 4)
+                    }
+                else:
+                    test_mse = mean_squared_error(y_test, y_pred)
+                    train_mse = mean_squared_error(y_train, y_pred_train)
+                    test_r2 = r2_score(y_test, y_pred)
+                    train_r2 = r2_score(y_train, y_pred_train)
+                    
+                    metrics = {
+                        'test_mse': round(test_mse, 4),
+                        'train_mse': round(train_mse, 4),
+                        'test_r2': round(test_r2, 4),
+                        'train_r2': round(train_r2, 4),
+                        'cv_score': round(cv_score, 4)
+                    }
+                
+                results[model_name] = {
+                    'model': best_model,
+                    'metrics': metrics,
+                    'best_params': best_params,
+                    'training_time': grid_search.refit_time_ if hasattr(grid_search, 'refit_time_') else None
+                }
+                
+                print(f"  {model_name}: Test Accuracy/R2 = {metrics.get('test_accuracy', metrics.get('test_r2', 0)):.4f}")
+                
+            else:
+                # Simple training without hyperparameter tuning
+                model.fit(X_train, y_train)
+                y_pred = model.predict(X_test)
+                y_pred_train = model.predict(X_train)
+                
+                if problem_type == 'classification':
+                    test_accuracy = accuracy_score(y_test, y_pred)
+                    train_accuracy = accuracy_score(y_train, y_pred_train)
+                    
+                    metrics = {
+                        'test_accuracy': round(test_accuracy, 4),
+                        'train_accuracy': round(train_accuracy, 4)
+                    }
+                else:
+                    test_r2 = r2_score(y_test, y_pred)
+                    train_r2 = r2_score(y_train, y_pred_train)
+                    
+                    metrics = {
+                        'test_r2': round(test_r2, 4),
+                        'train_r2': round(train_r2, 4)
+                    }
+                
+                results[model_name] = {
+                    'model': model,
+                    'metrics': metrics,
+                    'best_params': {},
+                    'training_time': None
+                }
+                
+        except Exception as e:
+            print(f"Error training {model_name}: {str(e)}")
+            results[model_name] = {
+                'error': str(e),
+                'metrics': {}
+            }
+    
+    return results
+
+def safe_format_number(value, decimals=4):
+    """Safely format a number, returning 'N/A' for non-numeric values."""
+    try:
+        if isinstance(value, str) and value == 'N/A':
+            return 'N/A'
+        return f"{float(value):.{decimals}f}"
+    except (ValueError, TypeError):
+        return 'N/A'
+
+def generate_model_report(ml_results, preprocessing_info, target_column):
+    """Generate comprehensive report of ML training results."""
+
+    problem_type = preprocessing_info['problem_type']
+    
+    report = "# 🚀 Machine Learning Model Training Report\n\n"
+    
+    # Dataset Information
+    report += "## 📊 Dataset Information\n"
+    report += f"- **Original Shape**: {preprocessing_info['original_info']['original_shape'][0]} rows × {preprocessing_info['original_info']['original_shape'][1]} columns\n"
+    report += f"- **Processed Shape**: {preprocessing_info['processed_shape'][0]} rows × {preprocessing_info['processed_shape'][1]} columns\n"
+    report += f"- **Target Variable**: {target_column}\n"
+    report += f"- **Problem Type**: {problem_type.capitalize()}\n\n"
+    
+    # Preprocessing Details
+    report += "## 🔧 Preprocessing Steps Applied\n"
+    report += f"- **Missing Values Handling**: {'Yes (Median for numeric, Mode for categorical)' if preprocessing_info['missing_values_handled'] else 'No'}\n"
+    report += f"- **Feature Scaling**: {'Yes (StandardScaler)' if preprocessing_info['scaling_applied'] else 'No'}\n"
+    report += f"- **Categorical Encoding**: {'Yes (One-Hot Encoding)' if preprocessing_info['encoding_applied'] else 'No'}\n"
+    report += f"- **Class Balancing**: {preprocessing_info['balancing_method']}\n"
+    report += f"- **Feature Selection**: {preprocessing_info['feature_selection']}\n"
+    report += f"- **Numeric Features**: {len(preprocessing_info['numeric_features'])}\n"
+    report += f"- **Categorical Features**: {len(preprocessing_info['categorical_features'])}\n\n"
+    
+    # Model Performance Summary
+    report += "## 🏆 Model Performance Comparison\n\n"
+    
+    # Sort models by performance
+    sorted_models = []
+    for model_name, result in ml_results.items():
+        if 'error' not in result:
+            if problem_type == 'classification':
+                score = result['metrics'].get('test_accuracy', 0)
+            else:
+                score = result['metrics'].get('test_r2', 0)
+            sorted_models.append((model_name, score, result))
+    
+    sorted_models.sort(key=lambda x: x[1], reverse=True)
+    
+    # Create performance table
+    if problem_type == 'classification':
+        report += "| Model | Test Accuracy | Train Accuracy | Precision | Recall | F1-Score | CV Score |\n"
+        report += "|-------|---------------|----------------|-----------|--------|----------|----------|\n"
+        
+        for model_name, score, result in sorted_models:
+            metrics = result['metrics']
+            report += f"| {model_name} | {safe_format_number(metrics.get('test_accuracy', 'N/A'))} | {safe_format_number(metrics.get('train_accuracy', 'N/A'))} | {safe_format_number(metrics.get('precision', 'N/A'))} | {safe_format_number(metrics.get('recall', 'N/A'))} | {safe_format_number(metrics.get('f1_score', 'N/A'))} | {safe_format_number(metrics.get('cv_score', 'N/A'))} |\n"
+    else:
+        report += "| Model | Test R² | Train R² | Test MSE | Train MSE | CV Score |\n"
+        report += "|-------|---------|----------|----------|-----------|----------|\n"
+        
+        for model_name, score, result in sorted_models:
+            metrics = result['metrics']
+            report += f"| {model_name} | {safe_format_number(metrics.get('test_r2', 'N/A'))} | {safe_format_number(metrics.get('train_r2', 'N/A'))} | {safe_format_number(metrics.get('test_mse', 'N/A'))} | {safe_format_number(metrics.get('train_mse', 'N/A'))} | {safe_format_number(metrics.get('cv_score', 'N/A'))} |\n"
+    
+    report += "\n"
+    
+    # Best Model Selection
+    if sorted_models:
+        best_model_name, best_score, best_result = sorted_models[0]
+        
+        report += f"## 🏅 Best Performing Model: **{best_model_name}**\n"
+        report += f"- **Score**: {safe_format_number(best_score)}\n"
+        
+        if best_result['best_params']:
+            report += "- **Optimal Hyperparameters**:\n"
+            for param, value in best_result['best_params'].items():
+                report += f"  - `{param}`: `{value}`\n"
+        
+        report += "\n"
+        
+        # Model Insights
+        report += "## 📈 Model Insights & Recommendations\n"
+        
+        # Check for overfitting
+        if problem_type == 'classification':
+            train_acc = best_result['metrics'].get('train_accuracy', 0)
+            test_acc = best_result['metrics'].get('test_accuracy', 0)
+            if train_acc - test_acc > 0.1:
+                report += "⚠️ **Warning**: Potential overfitting detected (large gap between train and test accuracy)\n\n"
+            else:
+                report += "✅ **Good**: Model shows good generalization (train and test performance are close)\n\n"
+        else:
+            train_r2 = best_result['metrics'].get('train_r2', 0)
+            test_r2 = best_result['metrics'].get('test_r2', 0)
+            if train_r2 - test_r2 > 0.15:
+                report += "⚠️ **Warning**: Potential overfitting detected (large gap between train and test R²)\n\n"
+            else:
+                report += "✅ **Good**: Model shows good generalization\n\n"
+        
+        # Feature importance for tree-based models
+        if hasattr(best_result['model'], 'feature_importances_'):
+            report += "### 🔍 Top 10 Most Important Features\n"
+            try:
+                importances = best_result['model'].feature_importances_
+                if len(importances) > 0:
+                    # Get feature names
+                    feature_names = list(range(len(importances)))
+                    
+                    # Create feature importance DataFrame
+                    importance_df = pd.DataFrame({
+                        'feature': feature_names,
+                        'importance': importances
+                    })
+                    importance_df = importance_df.sort_values('importance', ascending=False).head(10)
+                    
+                    for idx, row in importance_df.iterrows():
+                        report += f"{idx+1}. Feature {int(row['feature'])}: {row['importance']:.4f}\n"
+                    report += "\n"
+            except:
+                report += "Feature importance calculation not available\n\n"
+    
+    # Next Steps
+    report += "## 🚀 Recommended Next Steps\n"
+    report += "1. **Model Deployment**: Deploy the best model for production use\n"
+    report += "2. **Monitoring**: Set up monitoring for model performance drift\n"
+    report += "3. **Retraining**: Schedule regular retraining with new data\n"
+    report += "4. **A/B Testing**: Test the model against existing solutions\n"
+    report += "5. **Feature Engineering**: Consider creating additional features\n\n"
+    
+    # Technical Details
+    report += "## ⚙️ Technical Details\n"
+    report += "- **Train-Test Split**: 80-20 stratified split\n"
+    report += "- **Cross-Validation**: 5-fold cross-validation for hyperparameter tuning\n"
+    report += "- **Evaluation Metric**: " + ("Accuracy for classification" if problem_type == 'classification' else "R² for regression") + "\n"
+    report += "- **Hyperparameter Tuning**: Grid Search with cross-validation\n"
+    report += "- **Training Time**: Varies by model complexity\n"
+    
+    return report
+
+def perform_full_ml_pipeline(df, target_column, notes=""):
+    """Execute complete ML pipeline from preprocessing to model training."""
+    try:
+        # Validate dataset
+        if df.shape[0] < 10:
+            raise ValueError("Dataset must have at least 10 rows")
+        if df.shape[1] < 2:
+            raise ValueError("Dataset must have at least 2 columns")
+        if target_column not in df.columns:
+            raise ValueError(f"Target column '{target_column}' not found in dataset")
+
+        # Check target column validity
+        target_data = df[target_column]
+        if target_data.isnull().all():
+            raise ValueError(f"Target column '{target_column}' contains only null values")
+        if target_data.nunique() < 2:
+            raise ValueError(f"Target column '{target_column}' must have at least 2 unique values")
+
+        # Determine problem type and validate target
+        if target_data.dtype in ['object', 'category']:
+            # Classification problem
+            if target_data.nunique() > 50:  # Too many classes
+                raise ValueError(f"Target column '{target_column}' has too many unique values ({target_data.nunique()}) for classification. Consider using regression or reducing categories.")
+        else:
+            # Regression problem - check if target is numeric
+            try:
+                pd.to_numeric(target_data.dropna(), errors='raise')
+            except (ValueError, TypeError):
+                raise ValueError(f"Target column '{target_column}' contains non-numeric values but is expected to be numeric for regression")
+
+        # Step 1: Preprocess data
+        print("Step 1: Preprocessing data...")
+        processed_df, preprocessing_info = preprocess_data(df, target_column)
+        
+        # Step 2: Prepare data for training
+        print("Step 2: Preparing data for training...")
+        X = processed_df.drop(columns=[target_column])
+        y = processed_df[target_column]
+        
+        # Split data
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=42,
+            stratify=y if preprocessing_info['problem_type'] == 'classification' else None
+        )
+        
+        # Step 3: Train models
+        print("Step 3: Training ML models...")
+        ml_results = train_ml_models(
+            X_train, y_train, X_test, y_test, 
+            preprocessing_info['problem_type']
+        )
+        
+        # Step 4: Generate report
+        print("Step 4: Generating report...")
+        report = generate_model_report(ml_results, preprocessing_info, target_column)
+        
+        # Add Gemini analysis if available
+        if client is not None:
+            try:
+                print("Step 5: Generating AI insights...")
+                gemini_analysis = analyze_with_gemini(df, target_column, notes, ml_results)
+                report += "\n" + "="*50 + "\n"
+                report += "# 🤖 AI Consultant Insights\n\n"
+                report += gemini_analysis
+            except Exception as e:
+                print(f"Gemini analysis skipped: {str(e)}")
+        
+        # Prepare results
+        results = {
+            'report': report,
+            'preprocessed_data': processed_df,
+            'preprocessing_info': preprocessing_info,
+            'ml_results': ml_results,
+            'best_model': None,
+            'X_train': X_train,
+            'y_train': y_train,
+            'X_test': X_test,
+            'y_test': y_test
+        }
+        
+        # Identify best model
+        if ml_results:
+            if preprocessing_info['problem_type'] == 'classification':
+                best_model_name = max(ml_results.keys(), 
+                                    key=lambda x: ml_results[x].get('metrics', {}).get('test_accuracy', 0) 
+                                    if 'error' not in ml_results[x] else 0)
+            else:
+                best_model_name = max(ml_results.keys(), 
+                                    key=lambda x: ml_results[x].get('metrics', {}).get('test_r2', 0) 
+                                    if 'error' not in ml_results[x] else 0)
+            
+            if best_model_name in ml_results and 'error' not in ml_results[best_model_name]:
+                results['best_model'] = {
+                    'name': best_model_name,
+                    'model': ml_results[best_model_name]['model'],
+                    'metrics': ml_results[best_model_name]['metrics']
+                }
+        
+        return results
+        
+    except Exception as e:
+        error_msg = f"# ❌ ML Pipeline Error\n\n"
+        error_msg += f"An error occurred during the ML pipeline execution:\n\n"
+        error_msg += f"```\n{str(e)}\n```\n\n"
+        error_msg += f"**Possible solutions:**\n"
+        error_msg += f"1. Check if target column exists in the dataset\n"
+        error_msg += f"2. Ensure dataset has sufficient rows and columns\n"
+        error_msg += f"3. Verify data types are appropriate\n"
+        error_msg += f"4. Try with a smaller dataset sample\n"
+        
+        return {
+            'report': error_msg,
+            'error': str(e)
+        }
 
 def generate_visualization(df, target_column):
     """Generate visualizations for the dataset."""
@@ -422,6 +1073,69 @@ def index():
                 print(f"Error during analysis: {str(e)}")
                 return jsonify({'error': f'Error during analysis: {str(e)}'}), 400
         
+        elif action == 'train':
+            # Handle ML training
+            if 'current_file_path' not in session:
+                return jsonify({'error': 'Please upload a file first'}), 400
+            
+            target = request.form.get('target', '')
+            notes = request.form.get('additional_params', '')
+            
+            if not target:
+                return jsonify({'error': 'Please select a target column'}), 400
+            
+            try:
+                file_path = session['current_file_path']
+                if file_path.endswith('.csv'):
+                    df = pd.read_csv(file_path)
+                else:
+                    df = pd.read_excel(file_path)
+                
+                # Limit data for training to prevent timeout
+                if df.shape[0] > 10000:
+                    df_sample = df.sample(10000, random_state=42)
+                    print(f"Sampling 10000 rows from {df.shape[0]} total rows for training")
+                else:
+                    df_sample = df
+                
+                # Execute ML pipeline
+                print("Starting ML pipeline...")
+                results = perform_full_ml_pipeline(df_sample, target, notes)
+                
+                # Store results in session
+                session['ml_results'] = {
+                    'report': results['report'],
+                    'target': target,
+                    'has_preprocessed_data': 'preprocessed_data' in results
+                }
+                
+                # Save preprocessed data if available
+                if 'preprocessed_data' in results:
+                    preprocessed_filename = f"preprocessed_{os.path.basename(file_path)}"
+                    preprocessed_path = os.path.join(app.config['PREPROCESSED_FOLDER'], preprocessed_filename)
+                    results['preprocessed_data'].to_csv(preprocessed_path, index=False)
+                    session['preprocessed_file'] = preprocessed_path
+                
+                # Save best model if available
+                if 'best_model' in results and results['best_model']:
+                    model_filename = f"best_model_{target}_{results['best_model']['name'].replace(' ', '_').lower()}.pkl"
+                    model_path = os.path.join(app.config['MODEL_FOLDER'], model_filename)
+                    with open(model_path, 'wb') as f:
+                        pickle.dump(results['best_model']['model'], f)
+                    session['model_file'] = model_path
+                
+                return jsonify({
+                    'success': True,
+                    'report': results['report'],
+                    'has_preprocessed_data': 'preprocessed_data' in results,
+                    'has_model': 'best_model' in results and results['best_model'] is not None,
+                    'message': 'ML pipeline completed successfully!'
+                })
+                    
+            except Exception as e:
+                print(f"Error during training: {str(e)}")
+                return jsonify({'error': f'Error during training: {str(e)}'}), 400
+        
         elif action == 'clear':
             # Clear session and uploaded files
             if 'current_file_path' in session:
@@ -432,6 +1146,27 @@ def index():
                     except:
                         pass
                 session.pop('current_file_path', None)
+            
+            # Clear ML results
+            if 'preprocessed_file' in session:
+                file_path = session['preprocessed_file']
+                if os.path.exists(file_path):
+                    try:
+                        os.remove(file_path)
+                    except:
+                        pass
+                session.pop('preprocessed_file', None)
+            
+            if 'model_file' in session:
+                file_path = session['model_file']
+                if os.path.exists(file_path):
+                    try:
+                        os.remove(file_path)
+                    except:
+                        pass
+                session.pop('model_file', None)
+            
+            session.pop('ml_results', None)
             
             return jsonify({'success': True, 'message': 'Session cleared'})
     
@@ -480,7 +1215,13 @@ def export_report():
     """Export the report in various formats."""
     report = request.form.get('report', '')
     format_type = request.form.get('format', 'md').lower()
+    export_type = request.form.get('export_type', 'report')  # report, preprocessed, model
 
+    if export_type == 'preprocessed':
+        return download_preprocessed()
+    elif export_type == 'model':
+        return download_model()
+    
     if not report:
         return "No report to export", 400
 
@@ -493,18 +1234,16 @@ def export_report():
         return send_file(
             response,
             as_attachment=True,
-            download_name='ml_analysis_report.md',
+            download_name='ml_training_report.md',
             mimetype='text/markdown'
         )
-
-
 
     elif format_type == 'pdf':
         # Create a PDF document using FPDF
         pdf = FPDF()
         pdf.add_page()
         pdf.set_font("Arial", size=16, style='B')
-        pdf.cell(200, 10, txt="ML Analysis Report", ln=True, align='C')
+        pdf.cell(200, 10, txt="ML Training Report", ln=True, align='C')
         pdf.ln(10)
 
         pdf.set_font("Arial", size=12)
@@ -567,12 +1306,46 @@ def export_report():
         return send_file(
             response,
             as_attachment=True,
-            download_name='ml_analysis_report.pdf',
+            download_name='ml_training_report.pdf',
             mimetype='application/pdf'
         )
 
     else:
         return "Unsupported format", 400
+
+@app.route('/download/preprocessed', methods=['GET'])
+def download_preprocessed():
+    """Download preprocessed data."""
+    if 'preprocessed_file' not in session:
+        return jsonify({'error': 'No preprocessed data available'}), 404
+    
+    file_path = session['preprocessed_file']
+    if not os.path.exists(file_path):
+        return jsonify({'error': 'Preprocessed file not found'}), 404
+    
+    return send_file(
+        file_path,
+        as_attachment=True,
+        download_name=os.path.basename(file_path),
+        mimetype='text/csv'
+    )
+
+@app.route('/download/model', methods=['GET'])
+def download_model():
+    """Download trained model."""
+    if 'model_file' not in session:
+        return jsonify({'error': 'No trained model available'}), 404
+    
+    file_path = session['model_file']
+    if not os.path.exists(file_path):
+        return jsonify({'error': 'Model file not found'}), 404
+    
+    return send_file(
+        file_path,
+        as_attachment=True,
+        download_name=os.path.basename(file_path),
+        mimetype='application/octet-stream'
+    )
 
 @app.route('/test_api', methods=['GET'])
 def test_api():
@@ -635,9 +1408,11 @@ def health_check():
 
 if __name__ == '__main__':
     print("=" * 60)
-    print("ML Consultant AI - Starting...")
+    print("ML Consultant AI - Complete ML Pipeline")
     print("=" * 60)
     print(f"Upload folder: {app.config['UPLOAD_FOLDER']}")
+    print(f"Model folder: {app.config['MODEL_FOLDER']}")
+    print(f"Preprocessed folder: {app.config['PREPROCESSED_FOLDER']}")
     print(f"API Key configured: {'Yes' if API_KEY else 'No'}")
     
     if not API_KEY:

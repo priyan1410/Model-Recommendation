@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ML Consultant AI | Data Science Assistant</title>
+    <title>ML Consultant AI | Complete ML Pipeline</title>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -52,6 +52,22 @@
         .btn-primary:disabled {
             opacity: 0.5;
             cursor: not-allowed;
+        }
+
+        .btn-train {
+            background: linear-gradient(135deg, var(--accent), #3b82f6);
+            color: white;
+            font-weight: 600;
+            padding: 12px 24px;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-train:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);
         }
 
         .drop-zone {
@@ -146,6 +162,34 @@
             color: #cbd5e1;
         }
 
+        .markdown-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1em 0;
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .markdown-content th {
+            background: rgba(59, 130, 246, 0.2);
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            color: #e2e8f0;
+            border-bottom: 2px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .markdown-content td {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+        }
+
+        .markdown-content tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
         .loading {
             display: inline-block;
             width: 20px;
@@ -191,6 +235,11 @@
             border-left: 4px solid #3b82f6;
         }
 
+        .toast.warning {
+            background: rgba(245, 158, 11, 0.95);
+            border-left: 4px solid #f59e0b;
+        }
+
         @keyframes slideIn {
             from {
                 transform: translateX(100%);
@@ -201,6 +250,118 @@
                 transform: translateX(0);
                 opacity: 1;
             }
+        }
+
+        .progress-steps {
+            display: flex;
+            justify-content: space-between;
+            margin: 2rem 0;
+            position: relative;
+        }
+
+        .progress-steps::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-50%);
+            z-index: 1;
+        }
+
+        .step {
+            position: relative;
+            z-index: 2;
+            background: #1e293b;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .step.active {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+        }
+
+        .step.completed {
+            background: var(--accent);
+            color: white;
+        }
+
+        .export-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .export-menu {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: 100%;
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            min-width: 200px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+
+        .export-menu.show {
+            display: block;
+        }
+
+        .export-option {
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .export-option:last-child {
+            border-bottom: none;
+        }
+
+        .export-option:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .model-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.8em;
+            font-weight: 600;
+            margin: 2px;
+        }
+
+        .model-badge.best {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+
+        .model-badge.good {
+            background: rgba(59, 130, 246, 0.2);
+            color: #3b82f6;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+        }
+
+        .model-badge.average {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+            border: 1px solid rgba(245, 158, 11, 0.3);
         }
     </style>
 </head>
@@ -220,7 +381,7 @@
                             class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
                             ML Consultant AI
                         </h1>
-                        <p class="text-slate-400 mt-1">AI-Powered Data Science Assistant</p>
+                        <p class="text-slate-400 mt-1">Complete ML Pipeline Automation</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-4">
@@ -232,12 +393,40 @@
             </div>
         </header>
 
+        <!-- Progress Steps -->
+        <div class="glass-card p-6 mb-8">
+            <div class="progress-steps">
+                <div class="step active" data-step="1">
+                    <i class="fas fa-upload"></i>
+                </div>
+                <div class="step" data-step="2">
+                    <i class="fas fa-crosshairs"></i>
+                </div>
+                <div class="step" data-step="3">
+                    <i class="fas fa-cogs"></i>
+                </div>
+                <div class="step" data-step="4">
+                    <i class="fas fa-brain"></i>
+                </div>
+                <div class="step" data-step="5">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+            </div>
+            <div class="flex justify-between text-sm text-slate-400 mt-2">
+                <span>Upload Data</span>
+                <span>Select Target</span>
+                <span>Preprocess</span>
+                <span>Train Models</span>
+                <span>Results</span>
+            </div>
+        </div>
+
         <!-- Main Content -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <!-- Left Panel - Controls -->
             <div class="lg:col-span-2 space-y-8">
                 <!-- Step 1: Upload -->
-                <div class="glass-card p-6">
+                <div class="glass-card p-6" id="step1">
                     <div class="flex items-center gap-3 mb-6">
                         <div
                             class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">
@@ -258,7 +447,7 @@
                 </div>
 
                 <!-- Step 2: Target Selection -->
-                <div class="glass-card p-6">
+                <div class="glass-card p-6" id="step2">
                     <div class="flex items-center gap-3 mb-6">
                         <div
                             class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-white font-bold">
@@ -287,19 +476,55 @@
                     </div>
                 </div>
 
-                <!-- Step 3: Analyze -->
-                <div class="glass-card p-6">
+                <!-- Step 3: ML Pipeline -->
+                <div class="glass-card p-6" id="step3">
                     <div class="flex items-center gap-3 mb-6">
                         <div
                             class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white font-bold">
                             3</div>
-                        <h2 class="text-xl font-bold">Generate ML Analysis</h2>
+                        <h2 class="text-xl font-bold">Machine Learning Pipeline</h2>
                     </div>
 
-                    <div class="space-y-4">
+                    <div class="space-y-6">
+                        <div class="p-4 bg-slate-900/50 rounded-lg">
+                            <h3 class="font-semibold mb-3 text-slate-300">Preprocessing Steps:</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-check text-green-400"></i>
+                                    <span class="text-sm">Missing Values Handling</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-check text-green-400"></i>
+                                    <span class="text-sm">Feature Scaling</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-check text-green-400"></i>
+                                    <span class="text-sm">Categorical Encoding</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-check text-green-400"></i>
+                                    <span class="text-sm">Class Balancing</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-slate-900/50 rounded-lg">
+                            <h3 class="font-semibold mb-3 text-slate-300">Models to Train:</h3>
+                            <div class="flex flex-wrap gap-2">
+                                <span class="model-badge good">Random Forest</span>
+                                <span class="model-badge good">Gradient Boosting</span>
+                                <span class="model-badge good">XGBoost</span>
+                                <span class="model-badge good">LightGBM</span>
+                                <span class="model-badge average">Logistic Regression</span>
+                                <span class="model-badge average">SVM</span>
+                                <span class="model-badge average">Decision Tree</span>
+                                <span class="model-badge average">K-Nearest Neighbors</span>
+                            </div>
+                        </div>
+
                         <div class="flex gap-4">
-                            <button onclick="analyzeData()" id="analyzeBtn" class="btn-primary flex-1" disabled>
-                                <i class="fas fa-brain mr-2"></i>Generate AI Analysis
+                            <button onclick="trainModels()" id="trainBtn" class="btn-train flex-1" disabled>
+                                <i class="fas fa-play mr-2"></i>Run Full ML Pipeline
                             </button>
                             <button onclick="clearAll()"
                                 class="px-6 py-3 bg-slate-800 hover:bg-slate-700 rounded-lg font-medium text-white">
@@ -309,13 +534,16 @@
 
                         <div id="progressSection" class="hidden">
                             <div class="flex justify-between text-sm text-slate-400 mb-2">
-                                <span>Processing with Gemini AI...</span>
-                                <span id="progressText">Please wait</span>
+                                <span id="progressStage">Initializing...</span>
+                                <span id="progressText">0%</span>
                             </div>
-                            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                            <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden">
                                 <div id="progressBar"
-                                    class="h-full bg-gradient-to-r from-blue-500 to-purple-500 animate-pulse"
-                                    style="width: 100%"></div>
+                                    class="h-full bg-gradient-to-r from-green-500 via-blue-500 to-purple-500 transition-all duration-300"
+                                    style="width: 0%"></div>
+                            </div>
+                            <div class="mt-2 text-sm text-slate-500" id="progressDetails">
+                                Preparing ML pipeline...
                             </div>
                         </div>
                     </div>
@@ -335,27 +563,53 @@
                 <!-- Report Section -->
                 <div class="glass-card p-8 h-[600px]">
                     <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-xl font-bold">AI Analysis Report</h2>
-                        <button onclick="exportReport()" id="exportBtn"
-                            class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-white text-sm hidden">
-                            <i class="fas fa-download mr-2"></i>Export
-                        </button>
+                        <h2 class="text-xl font-bold">ML Pipeline Results</h2>
+                        <div class="export-dropdown">
+                            <button onclick="toggleExportMenu()" id="exportBtn"
+                                class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-white text-sm hidden">
+                                <i class="fas fa-download mr-2"></i>Export
+                            </button>
+                            <div id="exportMenu" class="export-menu">
+                                <div class="export-option" onclick="exportReport('pdf')">
+                                    <i class="fas fa-file-pdf text-red-400"></i>
+                                    <span>Download Report (PDF)</span>
+                                </div>
+                                <div class="export-option" onclick="exportReport('md')">
+                                    <i class="fas fa-file-alt text-blue-400"></i>
+                                    <span>Download Report (Markdown)</span>
+                                </div>
+                                <div class="export-option" onclick="exportPreprocessed()">
+                                    <i class="fas fa-file-csv text-green-400"></i>
+                                    <span>Download Preprocessed Data</span>
+                                </div>
+                                <div class="export-option" onclick="exportModel()">
+                                    <i class="fas fa-database text-purple-400"></i>
+                                    <span>Download Trained Model</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div id="reportContainer" class="h-[calc(100%-120px)] overflow-y-auto">
                         <div id="reportPlaceholder"
                             class="h-full flex flex-col items-center justify-center text-center p-8">
-                            <div class="relative mb-6">
-                                <div
-                                    class="w-24 h-24 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin">
-                                </div>
-                                <div class="absolute inset-0 flex items-center justify-center">
-                                    <i class="fas fa-lightbulb text-3xl text-blue-400"></i>
-                                </div>
+                            <div class="mb-6">
+                                <i class="fas fa-lightbulb text-6xl text-blue-400"></i>
                             </div>
-                            <h3 class="text-xl font-semibold text-slate-300 mb-3">Ready for Analysis</h3>
-                            <p class="text-slate-500">Upload your dataset and select a target variable to generate
-                                AI-powered machine learning recommendations.</p>
+                            <h3 class="text-xl font-semibold text-slate-300 mb-3">Ready for ML Pipeline</h3>
+                            <p class="text-slate-500">Upload your dataset, select a target variable, and run the full ML
+                                pipeline to get trained models with hyperparameter tuning.</p>
+                            <div class="mt-6 p-4 bg-slate-900/50 rounded-lg max-w-md">
+                                <h4 class="font-semibold mb-2 text-slate-300">Pipeline Includes:</h4>
+                                <ul class="text-left text-sm text-slate-400 space-y-1">
+                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Automatic preprocessing</li>
+                                    <li><i class="fas fa-check text-green-400 mr-2"></i>8 ML models with hyperparameter
+                                        tuning</li>
+                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Performance comparison</li>
+                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Best model selection</li>
+                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Detailed report generation</li>
+                                </ul>
+                            </div>
                         </div>
 
                         <div id="reportContent" class="markdown-content p-4 hidden"></div>
@@ -363,13 +617,13 @@
                 </div>
             </div>
 
-            <!-- Right Panel - Visualization -->
+            <!-- Right Panel - Visualization & Status -->
             <div class="space-y-8">
                 <!-- Status Panel -->
                 <div class="glass-card p-6">
                     <h3 class="font-bold mb-4 flex items-center gap-2">
                         <i class="fas fa-info-circle text-blue-400"></i>
-                        Status Information
+                        Pipeline Status
                     </h3>
                     <div class="space-y-3">
                         <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
@@ -384,6 +638,14 @@
                             <span class="text-slate-400">API Status</span>
                             <span id="statusAPI" class="font-medium text-yellow-400">Checking...</span>
                         </div>
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">ML Models Ready</span>
+                            <span id="statusModels" class="font-medium text-slate-300">No</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">Best Model</span>
+                            <span id="statusBestModel" class="font-medium text-slate-300">None</span>
+                        </div>
                     </div>
                 </div>
 
@@ -397,13 +659,33 @@
                         <img id="visualizationImage" class="w-full rounded-lg" alt="Data Visualization">
                     </div>
                 </div>
+
+                <!-- Model Performance -->
+                <div id="modelPerformanceSection" class="glass-card p-6 hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold">Model Performance</h2>
+                        <i class="fas fa-chart-line text-blue-400"></i>
+                    </div>
+                    <div class="space-y-4">
+                        <div id="bestModelInfo"
+                            class="p-4 bg-gradient-to-r from-green-900/20 to-blue-900/20 rounded-lg">
+                            <h3 class="font-semibold text-green-300 mb-2">Best Model</h3>
+                            <div id="bestModelName" class="text-2xl font-bold text-white mb-2">-</div>
+                            <div id="bestModelScore" class="text-sm text-slate-300">Accuracy: -</div>
+                        </div>
+                        <div id="modelComparison" class="space-y-3">
+                            <!-- Model comparison bars will be inserted here -->
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
         <!-- Footer -->
         <footer class="mt-12 pt-8 border-t border-slate-800 text-center text-sm text-slate-500">
-            <p>ML Consultant AI • Powered by Google Gemini • <span id="version">v2.0.0</span></p>
-            <p class="mt-2 text-xs">Upload your data and get instant ML architecture recommendations</p>
+            <p>ML Consultant AI • Complete ML Pipeline • Powered by Google Gemini • <span id="version">v3.0.0</span></p>
+            <p class="mt-2 text-xs">Automated data preprocessing, model training, hyperparameter tuning, and reporting
+            </p>
         </footer>
     </div>
 
@@ -412,11 +694,11 @@
         const fileInput = document.getElementById('fileInput');
         const dropZone = document.getElementById('dropZone');
         const fileInfo = document.getElementById('fileInfo');
-        const uploadBtn = document.getElementById('uploadBtn');
         const targetSelect = document.getElementById('targetSelect');
         const visualizeBtn = document.getElementById('visualizeBtn');
-        const analyzeBtn = document.getElementById('analyzeBtn');
+        const trainBtn = document.getElementById('trainBtn');
         const exportBtn = document.getElementById('exportBtn');
+        const exportMenu = document.getElementById('exportMenu');
         const previewTable = document.getElementById('previewTable');
         const dataPreviewSection = document.getElementById('dataPreviewSection');
         const visualizationSection = document.getElementById('visualizationSection');
@@ -424,27 +706,43 @@
         const reportContent = document.getElementById('reportContent');
         const reportPlaceholder = document.getElementById('reportPlaceholder');
         const progressSection = document.getElementById('progressSection');
+        const progressStage = document.getElementById('progressStage');
         const progressText = document.getElementById('progressText');
         const progressBar = document.getElementById('progressBar');
+        const progressDetails = document.getElementById('progressDetails');
         const notesInput = document.getElementById('notesInput');
         const dataStats = document.getElementById('dataStats');
         const targetInfo = document.getElementById('targetInfo');
         const apiStatus = document.getElementById('apiStatus');
+        const modelPerformanceSection = document.getElementById('modelPerformanceSection');
+        const bestModelInfo = document.getElementById('bestModelInfo');
+        const bestModelName = document.getElementById('bestModelName');
+        const bestModelScore = document.getElementById('bestModelScore');
+        const modelComparison = document.getElementById('modelComparison');
 
         // Status elements
         const statusFile = document.getElementById('statusFile');
         const statusTarget = document.getElementById('statusTarget');
         const statusAPI = document.getElementById('statusAPI');
+        const statusModels = document.getElementById('statusModels');
+        const statusBestModel = document.getElementById('statusBestModel');
+
+        // Steps
+        const steps = document.querySelectorAll('.step');
 
         let currentFile = null;
         let currentColumns = [];
         let currentReport = null;
+        let mlResults = null;
+        let preprocessedDataAvailable = false;
+        let trainedModelAvailable = false;
 
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
             setupEventListeners();
             checkAPIStatus();
             updateStatus();
+            updateSteps();
         });
 
         function setupEventListeners() {
@@ -458,9 +756,48 @@
             // Target select change
             targetSelect.addEventListener('change', () => {
                 visualizeBtn.disabled = !targetSelect.value;
-                analyzeBtn.disabled = !targetSelect.value;
+                trainBtn.disabled = !targetSelect.value;
                 updateStatus();
+                updateSteps();
             });
+
+            // Close export menu when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!exportBtn.contains(e.target) && !exportMenu.contains(e.target)) {
+                    exportMenu.classList.remove('show');
+                }
+            });
+        }
+
+        function updateSteps() {
+            const steps = document.querySelectorAll('.step');
+
+            // Reset all steps
+            steps.forEach(step => {
+                step.classList.remove('active', 'completed');
+            });
+
+            // Step 1: Upload (always active if we're on page)
+            steps[0].classList.add('active');
+
+            // Step 2: Target selection (active if file uploaded)
+            if (currentFile) {
+                steps[0].classList.add('completed');
+                steps[1].classList.add('active');
+            }
+
+            // Step 3: Preprocess (active if target selected)
+            if (targetSelect.value) {
+                steps[1].classList.add('completed');
+                steps[2].classList.add('active');
+            }
+
+            // Step 4: Train (active if training started)
+            if (mlResults) {
+                steps[2].classList.add('completed');
+                steps[3].classList.add('completed');
+                steps[4].classList.add('active');
+            }
         }
 
         function handleDragOver(e) {
@@ -503,6 +840,7 @@
 
                 currentFile = file;
                 updateStatus();
+                updateSteps();
 
                 // Auto-upload the file
                 uploadFile();
@@ -557,7 +895,7 @@
                                 <i class="fas fa-check-circle text-green-400 text-xl"></i>
                                 <div>
                                     <p class="font-medium text-green-400">Upload Complete</p>
-                                    <p class="text-sm text-green-300">${data.columns.length} columns found</p>
+                                    <p class="text-sm text-green-300">${data.shape} • ${data.columns.length} columns</p>
                                 </div>
                             </div>
                         </div>
@@ -565,6 +903,7 @@
 
                     showToast('File uploaded successfully!', 'success');
                     updateStatus();
+                    updateSteps();
                 } else {
                     showToast(data.error || 'Upload failed', 'error');
                     // Restore original file info
@@ -658,7 +997,7 @@
             }
         }
 
-        async function analyzeData() {
+        async function trainModels() {
             const target = targetSelect.value;
             const notes = notesInput.value;
 
@@ -670,21 +1009,37 @@
             const formData = new FormData();
             formData.append('target', target);
             formData.append('additional_params', notes);
-            formData.append('action', 'analyze');
+            formData.append('action', 'train');
 
             // Show loading and progress
-            analyzeBtn.innerHTML = '<div class="loading mr-2"></div> Analyzing...';
-            analyzeBtn.disabled = true;
+            trainBtn.innerHTML = '<div class="loading mr-2"></div> Training...';
+            trainBtn.disabled = true;
             progressSection.classList.remove('hidden');
 
+            // Reset progress
+            updateProgress(0, 'Initializing ML pipeline...', 'Starting...');
+
             // Simulate progress updates
-            let progress = 0;
+            const progressStages = [
+                { stage: 'Preprocessing data...', percent: 20 },
+                { stage: 'Splitting dataset...', percent: 30 },
+                { stage: 'Training Random Forest...', percent: 40 },
+                { stage: 'Training Gradient Boosting...', percent: 50 },
+                { stage: 'Training XGBoost...', percent: 60 },
+                { stage: 'Training other models...', percent: 70 },
+                { stage: 'Hyperparameter tuning...', percent: 80 },
+                { stage: 'Evaluating models...', percent: 90 },
+                { stage: 'Generating report...', percent: 95 }
+            ];
+
+            let currentStage = 0;
             const progressInterval = setInterval(() => {
-                progress += Math.random() * 15;
-                if (progress > 90) progress = 90;
-                progressBar.style.width = progress + '%';
-                progressText.textContent = Math.round(progress) + '% - Processing data...';
-            }, 500);
+                if (currentStage < progressStages.length) {
+                    const stage = progressStages[currentStage];
+                    updateProgress(stage.percent, stage.stage, `${stage.percent}%`);
+                    currentStage++;
+                }
+            }, 2000);
 
             try {
                 const response = await fetch('/', {
@@ -693,8 +1048,7 @@
                 });
 
                 clearInterval(progressInterval);
-                progressBar.style.width = '100%';
-                progressText.textContent = '100% - Analysis complete!';
+                updateProgress(100, 'Pipeline complete!', '100%');
 
                 const data = await response.json();
 
@@ -708,24 +1062,94 @@
 
                     // Show report
                     currentReport = data.report;
+                    mlResults = data;
+                    preprocessedDataAvailable = data.has_preprocessed_data;
+                    trainedModelAvailable = data.has_model;
+
                     showReport(data.report);
                     exportBtn.classList.remove('hidden');
+                    modelPerformanceSection.classList.remove('hidden');
 
-                    showToast('Analysis completed successfully!', 'success');
+                    // Extract best model info from report
+                    extractModelInfo(data.report);
+
+                    showToast('ML pipeline completed successfully!', 'success');
+                    updateStatus();
+                    updateSteps();
                 } else {
-                    showToast(data.error || 'Analysis failed', 'error');
+                    showToast(data.error || 'Training failed', 'error');
                 }
             } catch (error) {
                 clearInterval(progressInterval);
                 showToast('Error: ' + error.message, 'error');
             } finally {
                 setTimeout(() => {
-                    analyzeBtn.innerHTML = '<i class="fas fa-brain mr-2"></i>Generate AI Analysis';
-                    analyzeBtn.disabled = false;
+                    trainBtn.innerHTML = '<i class="fas fa-play mr-2"></i>Run Full ML Pipeline';
+                    trainBtn.disabled = false;
                     progressSection.classList.add('hidden');
-                    progressBar.style.width = '0%';
-                    progressText.textContent = 'Please wait';
-                }, 1000);
+                    updateProgress(0, 'Ready', '0%');
+                }, 2000);
+            }
+        }
+
+        function updateProgress(percent, stage, text) {
+            progressBar.style.width = percent + '%';
+            progressStage.textContent = stage;
+            progressText.textContent = text;
+            progressDetails.textContent = stage;
+        }
+
+        function extractModelInfo(report) {
+            try {
+                // Extract best model from report
+                const bestModelMatch = report.match(/## 🏅 Best Performing Model: \*\*(.*?)\*\*/);
+                if (bestModelMatch && bestModelMatch[1]) {
+                    bestModelName.textContent = bestModelMatch[1];
+                    statusBestModel.textContent = bestModelMatch[1];
+                    statusBestModel.className = 'font-medium text-green-400';
+                }
+
+                // Extract score
+                const scoreMatch = report.match(/- \*\*Score\*\*: (.*?)\n/);
+                if (scoreMatch && scoreMatch[1]) {
+                    bestModelScore.textContent = `Score: ${scoreMatch[1]}`;
+                }
+
+                // Extract model performance table
+                const tableMatch = report.match(/\| Model \|.*?\n\|[-|]+\n([\s\S]*?)\n\n/);
+                if (tableMatch && tableMatch[1]) {
+                    const rows = tableMatch[1].trim().split('\n');
+                    modelComparison.innerHTML = '';
+
+                    rows.forEach(row => {
+                        const cells = row.split('|').filter(cell => cell.trim());
+                        if (cells.length >= 2) {
+                            const modelName = cells[0].trim();
+                            const score = parseFloat(cells[1].trim()) || 0;
+
+                            // Create performance bar
+                            const bar = document.createElement('div');
+                            bar.className = 'space-y-1';
+                            bar.innerHTML = `
+                                <div class="flex justify-between text-sm">
+                                    <span class="text-slate-300">${modelName}</span>
+                                    <span class="text-slate-400">${score.toFixed(4)}</span>
+                                </div>
+                                <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-blue-500 to-purple-500" 
+                                         style="width: ${score * 100}%"></div>
+                                </div>
+                            `;
+                            modelComparison.appendChild(bar);
+                        }
+                    });
+                }
+
+                statusModels.textContent = 'Ready';
+                statusModels.className = 'font-medium text-green-400';
+
+            } catch (error) {
+                console.error('Error extracting model info:', error);
             }
         }
 
@@ -733,6 +1157,10 @@
             reportPlaceholder.classList.add('hidden');
             reportContent.innerHTML = marked.parse(report);
             reportContent.classList.remove('hidden');
+        }
+
+        function toggleExportMenu() {
+            exportMenu.classList.toggle('show');
         }
 
         async function exportReport(format) {
@@ -755,10 +1183,78 @@
             formatInput.name = 'format';
             formatInput.value = format;
 
+            const typeInput = document.createElement('input');
+            typeInput.type = 'hidden';
+            typeInput.name = 'export_type';
+            typeInput.value = 'report';
+
             form.appendChild(reportInput);
             form.appendChild(formatInput);
+            form.appendChild(typeInput);
             document.body.appendChild(form);
             form.submit();
+
+            exportMenu.classList.remove('show');
+        }
+
+        async function exportPreprocessed() {
+            if (!preprocessedDataAvailable) {
+                showToast('No preprocessed data available', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/download/preprocessed');
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'preprocessed_data.csv';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    showToast('Preprocessed data downloaded!', 'success');
+                } else {
+                    const error = await response.json();
+                    showToast(error.error || 'Download failed', 'error');
+                }
+            } catch (error) {
+                showToast('Download error: ' + error.message, 'error');
+            }
+
+            exportMenu.classList.remove('show');
+        }
+
+        async function exportModel() {
+            if (!trainedModelAvailable) {
+                showToast('No trained model available', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/download/model');
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'trained_model.pkl';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    showToast('Trained model downloaded!', 'success');
+                } else {
+                    const error = await response.json();
+                    showToast(error.error || 'Download failed', 'error');
+                }
+            } catch (error) {
+                showToast('Download error: ' + error.message, 'error');
+            }
+
+            exportMenu.classList.remove('show');
         }
 
         async function clearAll() {
@@ -782,22 +1278,34 @@
                         previewTable.innerHTML = '';
                         dataPreviewSection.classList.add('hidden');
                         visualizationSection.classList.add('hidden');
+                        modelPerformanceSection.classList.add('hidden');
                         reportContent.classList.add('hidden');
                         reportPlaceholder.classList.remove('hidden');
                         exportBtn.classList.add('hidden');
+                        exportMenu.classList.remove('show');
                         notesInput.value = '';
 
                         // Reset buttons
                         visualizeBtn.disabled = true;
-                        analyzeBtn.disabled = true;
+                        trainBtn.disabled = true;
 
                         // Reset state
                         currentFile = null;
                         currentColumns = [];
                         currentReport = null;
+                        mlResults = null;
+                        preprocessedDataAvailable = false;
+                        trainedModelAvailable = false;
+
+                        // Reset status
+                        statusModels.textContent = 'No';
+                        statusModels.className = 'font-medium text-slate-300';
+                        statusBestModel.textContent = 'None';
+                        statusBestModel.className = 'font-medium text-slate-300';
 
                         showToast('All data cleared', 'success');
                         updateStatus();
+                        updateSteps();
                     }
                 } catch (error) {
                     showToast('Error clearing data: ' + error.message, 'error');
@@ -827,42 +1335,6 @@
             }
         }
 
-        async function testAPI() {
-            try {
-                const response = await fetch('/test_api');
-                const data = await response.json();
-
-                if (data.success) {
-                    showToast('✅ API is working! Response: ' + data.response, 'success');
-                } else {
-                    showToast('❌ API Error: ' + data.error, 'error');
-                }
-            } catch (error) {
-                showToast('❌ Test failed: ' + error.message, 'error');
-            }
-        }
-
-        async function showModels() {
-            try {
-                const response = await fetch('/list_models');
-                const data = await response.json();
-
-                if (data.success) {
-                    let message = 'Available Models:\n\n';
-                    data.models.forEach(model => {
-                        message += `📊 ${model.display_name || model.name}\n`;
-                        message += `   Methods: ${model.supported_methods.join(', ')}\n\n`;
-                    });
-
-                    alert(message);
-                } else {
-                    alert('Could not fetch models: ' + data.error);
-                }
-            } catch (error) {
-                alert('Error: ' + error.message);
-            }
-        }
-
         function updateStatus() {
             statusFile.textContent = currentFile ? 'Yes' : 'No';
             statusFile.className = currentFile ? 'font-medium text-green-400' : 'font-medium text-slate-300';
@@ -880,7 +1352,7 @@
             toast.className = `toast ${type}`;
             toast.innerHTML = `
                 <div class="flex items-center gap-3">
-                    <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+                    <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i>
                     <span>${message}</span>
                 </div>
             `;
