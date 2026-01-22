@@ -405,6 +405,10 @@
                         <div class="w-2 h-2 bg-yellow-500 rounded-full animate-pulse"></div>
                         <span class="text-sm">Checking API...</span>
                     </div>
+                    <button id="recheckApiBtn" onclick="checkAPIStatus(true)"
+                        class="px-3 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-white text-sm transition-colors">
+                        <i class="fas fa-sync-alt mr-1"></i>Recheck API
+                    </button>
                 </div>
             </div>
         </header>
@@ -1442,15 +1446,23 @@
             }
         }
 
-        async function checkAPIStatus() {
+        async function checkAPIStatus(useRecheck = false) {
+            const endpoint = useRecheck ? '/recheck_api' : '/test_api';
+
             try {
-                const response = await fetch('/test_api');
+                const response = await fetch(endpoint);
                 const data = await response.json();
 
                 if (data.success) {
                     statusAPI.textContent = 'Connected';
                     statusAPI.className = 'font-medium text-green-400';
                     apiStatus.innerHTML = '<div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div><span class="text-sm">API Connected</span>';
+
+                    if (data.key_changed) {
+                        showToast(`✅ API key switched successfully! Now using: ${data.message.split(': ')[1]}`, 'success');
+                    } else if (useRecheck) {
+                        showToast('✅ Current API key is working correctly!', 'success');
+                    }
                 } else {
                     statusAPI.textContent = 'Failed';
                     statusAPI.className = 'font-medium text-red-400';
@@ -1461,6 +1473,7 @@
                 statusAPI.textContent = 'Offline';
                 statusAPI.className = 'font-medium text-red-400';
                 apiStatus.innerHTML = '<div class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div><span class="text-sm">API Offline</span>';
+                showToast('Network error: Unable to check API status', 'error');
             }
         }
 

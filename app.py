@@ -1288,6 +1288,69 @@ def test_api():
                 'error': f'API connection failed: {error_str[:100]}...'
             })
 
+@app.route('/recheck_api')
+def recheck_api():
+    """Recheck API connectivity and switch to a working API key if needed."""
+    global API_KEY, SELECTED_KEY_NAME, client
+
+    try:
+        # First, try the current API key
+        if client is not None:
+            try:
+                response = client.models.generate_content(
+                    model="models/gemini-2.5-flash",
+                    contents="Test API connection. Reply with 'OK'."
+                )
+                return jsonify({
+                    'success': True,
+                    'message': f'Current API key ({SELECTED_KEY_NAME}) is working correctly!',
+                    'response': response.text.strip(),
+                    'key_changed': False
+                })
+            except Exception as e:
+                error_str = str(e)
+                if "429" in error_str and "RESOURCE_EXHAUSTED" in error_str:
+                    print(f"Current API key {SELECTED_KEY_NAME} has quota exhausted, trying to switch...")
+                else:
+                    return jsonify({
+                        'success': False,
+                        'error': f'API connection failed: {error_str[:100]}...'
+                    })
+
+        # If current key failed or no client, try to select a new working key
+        new_api_key, new_key_name = select_working_api_key()
+
+        if new_api_key:
+            API_KEY = new_api_key
+            SELECTED_KEY_NAME = new_key_name
+            client = genai.Client(api_key=API_KEY)
+
+            # Test the new key
+            response = client.models.generate_content(
+                model="models/gemini-2.5-flash",
+                contents="Test API connection. Reply with 'OK'."
+            )
+
+            key_changed = (new_key_name != SELECTED_KEY_NAME) if SELECTED_KEY_NAME else True
+
+            return jsonify({
+                'success': True,
+                'message': f'Switched to working API key: {new_key_name}',
+                'response': response.text.strip(),
+                'key_changed': key_changed
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': 'No working API keys found with available quota.'
+            })
+
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': f'Error during API recheck: {str(e)[:100]}...'
+        })
+
 @app.route('/download/preprocessed')
 def download_preprocessed():
     """Download preprocessed data."""
