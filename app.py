@@ -1253,8 +1253,125 @@ def index():
                          selected_target=selected_target,
                          additional_params=additional_params)
 
-# ... (rest of the code remains the same - routes for /api/columns, /export, /test_api, etc.)
-# Note: The rest of the routes remain unchanged from your original code
+@app.route('/test_api')
+def test_api():
+    """Test API connectivity and return status."""
+    try:
+        if client is None:
+            return jsonify({
+                'success': False,
+                'error': 'No API key configured'
+            })
+
+        # Try a simple API call to test connectivity
+        response = client.models.generate_content(
+            model="models/gemini-2.5-flash",
+            contents="Test API connection. Reply with 'OK'."
+        )
+
+        return jsonify({
+            'success': True,
+            'message': 'API is working correctly!',
+            'response': response.text.strip()
+        })
+
+    except Exception as e:
+        error_str = str(e)
+        if "429" in error_str and "RESOURCE_EXHAUSTED" in error_str:
+            return jsonify({
+                'success': False,
+                'error': 'API quota exceeded. Please check your usage limits.'
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'error': f'API connection failed: {error_str[:100]}...'
+            })
+
+@app.route('/download/preprocessed')
+def download_preprocessed():
+    """Download preprocessed data."""
+    if 'preprocessed_file' not in session:
+        return jsonify({'error': 'No preprocessed data available'}), 404
+
+    file_path = session['preprocessed_file']
+    if not os.path.exists(file_path):
+        return jsonify({'error': 'File not found'}), 404
+
+    return send_file(file_path, as_attachment=True, download_name='preprocessed_data.csv')
+
+@app.route('/download/model')
+def download_model():
+    """Download trained model."""
+    if 'model_file' not in session:
+        return jsonify({'error': 'No trained model available'}), 404
+
+    file_path = session['model_file']
+    if not os.path.exists(file_path):
+        return jsonify({'error': 'File not found'}), 404
+
+    return send_file(file_path, as_attachment=True, download_name='trained_model.pkl')
+
+@app.route('/export', methods=['POST'])
+def export_report():
+    """Export report in various formats."""
+    try:
+        report = request.form.get('report', '')
+        format_type = request.form.get('format', 'md')
+        export_type = request.form.get('export_type', 'report')
+
+        if not report:
+            return jsonify({'error': 'No report content provided'}), 400
+
+        if format_type == 'pdf':
+            from fpdf import FPDF
+
+            # Create PDF
+            pdf = FPDF()
+            pdf.add_page()
+            pdf.set_font("Arial", size=12)
+
+            # Split report into lines and add to PDF
+            lines = report.split('\n')
+            for line in lines:
+                # Handle markdown headers
+                if line.startswith('# '):
+                    pdf.set_font("Arial", 'B', 16)
+                    pdf.cell(200, 10, txt=line[2:], ln=True)
+                    pdf.set_font("Arial", size=12)
+                elif line.startswith('## '):
+                    pdf.set_font("Arial", 'B', 14)
+                    pdf.cell(200, 10, txt=line[3:], ln=True)
+                    pdf.set_font("Arial", size=12)
+                elif line.startswith('### '):
+                    pdf.set_font("Arial", 'B', 12)
+                    pdf.cell(200, 10, txt=line[4:], ln=True)
+                    pdf.set_font("Arial", size=12)
+                elif line.strip() == '':
+                    pdf.cell(200, 5, txt="", ln=True)
+                else:
+                    pdf.multi_cell(0, 10, txt=line)
+
+            # Save PDF to memory
+            from io import BytesIO
+            pdf_output = BytesIO()
+            pdf.output(pdf_output)
+            pdf_output.seek(0)
+
+            return send_file(pdf_output, as_attachment=True, download_name='ml_report.pdf', mimetype='application/pdf')
+
+        else:  # Default to markdown
+            from io import BytesIO
+            md_output = BytesIO()
+            md_output.write(report.encode('utf-8'))
+            md_output.seek(0)
+
+            return send_file(md_output, as_attachment=True, download_name='ml_report.md', mimetype='text/markdown')
+
+    except Exception as e:
+        return jsonify({'error': f'Export failed: {str(e)}'}), 500
+
+# ... (rest of the code remains the same)
 
 if __name__ == '__main__':
     print("=" * 60)
