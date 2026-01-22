@@ -363,6 +363,22 @@
             color: #f59e0b;
             border: 1px solid rgba(245, 158, 11, 0.3);
         }
+
+        .confirmation-card {
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
     </style>
 </head>
 
@@ -403,19 +419,23 @@
                     <i class="fas fa-crosshairs"></i>
                 </div>
                 <div class="step" data-step="3">
-                    <i class="fas fa-cogs"></i>
+                    <i class="fas fa-search"></i>
                 </div>
                 <div class="step" data-step="4">
-                    <i class="fas fa-brain"></i>
+                    <i class="fas fa-cogs"></i>
                 </div>
                 <div class="step" data-step="5">
+                    <i class="fas fa-brain"></i>
+                </div>
+                <div class="step" data-step="6">
                     <i class="fas fa-chart-line"></i>
                 </div>
             </div>
             <div class="flex justify-between text-sm text-slate-400 mt-2">
                 <span>Upload Data</span>
                 <span>Select Target</span>
-                <span>Preprocess</span>
+                <span>Analyze</span>
+                <span>Confirm</span>
                 <span>Train Models</span>
                 <span>Results</span>
             </div>
@@ -462,8 +482,8 @@
                                 disabled>
                                 <option value="">Select target column...</option>
                             </select>
-                            <button onclick="visualizeData()" id="visualizeBtn" class="btn-primary px-8" disabled>
-                                <i class="fas fa-chart-bar mr-2"></i>Visualize
+                            <button onclick="analyzeData()" id="analyzeBtn" class="btn-primary px-8" disabled>
+                                <i class="fas fa-search mr-2"></i>Analyze & Visualize
                             </button>
                         </div>
 
@@ -476,12 +496,53 @@
                     </div>
                 </div>
 
-                <!-- Step 3: ML Pipeline -->
+                <!-- Step 3: Analysis Confirmation -->
+                <div id="confirmationSection" class="glass-card p-6 hidden confirmation-card">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div
+                            class="w-8 h-8 bg-yellow-500 rounded-full flex items-center justify-center text-white font-bold">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <h2 class="text-xl font-bold">Training Confirmation</h2>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div id="problemTypeInfo" class="p-4 bg-slate-900/50 rounded-lg">
+                            <h3 class="font-semibold text-slate-300 mb-2">Problem Type Detected:</h3>
+                            <div id="problemTypeText" class="text-xl font-bold text-blue-400">Analyzing...</div>
+                            <p id="problemTypeDescription" class="text-sm text-slate-400 mt-1"></p>
+                        </div>
+
+                        <div class="p-4 bg-yellow-900/20 border border-yellow-500/30 rounded-lg">
+                            <h3 class="font-semibold text-yellow-300 mb-2">Are you sure you want to proceed?</h3>
+                            <p class="text-sm text-slate-300">The ML pipeline will:</p>
+                            <ul class="text-sm text-slate-400 mt-2 space-y-1">
+                                <li><i class="fas fa-database mr-2"></i>Preprocess your data (encoding, scaling, etc.)
+                                </li>
+                                <li><i class="fas fa-brain mr-2"></i>Train 8 different ML models</li>
+                                <li><i class="fas fa-tachometer-alt mr-2"></i>Perform hyperparameter tuning</li>
+                                <li><i class="fas fa-chart-bar mr-2"></i>Generate performance reports</li>
+                            </ul>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <button onclick="confirmTraining()" id="confirmTrainBtn" class="btn-train flex-1">
+                                <i class="fas fa-check mr-2"></i>Yes, Start Training
+                            </button>
+                            <button onclick="cancelTraining()"
+                                class="px-6 py-3 bg-slate-800 hover:bg-slate-700 rounded-lg font-medium text-white">
+                                <i class="fas fa-times mr-2"></i>Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 4: ML Pipeline -->
                 <div class="glass-card p-6" id="step3">
                     <div class="flex items-center gap-3 mb-6">
                         <div
                             class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white font-bold">
-                            3</div>
+                            4</div>
                         <h2 class="text-xl font-bold">Machine Learning Pipeline</h2>
                     </div>
 
@@ -515,11 +576,12 @@
                                 <span class="model-badge good">Gradient Boosting</span>
                                 <span class="model-badge good">XGBoost</span>
                                 <span class="model-badge good">LightGBM</span>
-                                <span class="model-badge average">Logistic Regression</span>
+                                <span class="model-badge average">Logistic/Linear Regression</span>
                                 <span class="model-badge average">SVM</span>
                                 <span class="model-badge average">Decision Tree</span>
                                 <span class="model-badge average">K-Nearest Neighbors</span>
                             </div>
+                            <p class="text-xs text-slate-500 mt-2">*Specific models depend on detected problem type</p>
                         </div>
 
                         <div class="flex gap-4">
@@ -597,17 +659,18 @@
                                 <i class="fas fa-lightbulb text-6xl text-blue-400"></i>
                             </div>
                             <h3 class="text-xl font-semibold text-slate-300 mb-3">Ready for ML Pipeline</h3>
-                            <p class="text-slate-500">Upload your dataset, select a target variable, and run the full ML
-                                pipeline to get trained models with hyperparameter tuning.</p>
+                            <p class="text-slate-500">Upload your dataset, select a target variable, and analyze it
+                                first to detect the problem type before running the full ML pipeline.</p>
                             <div class="mt-6 p-4 bg-slate-900/50 rounded-lg max-w-md">
-                                <h4 class="font-semibold mb-2 text-slate-300">Pipeline Includes:</h4>
+                                <h4 class="font-semibold mb-2 text-slate-300">Pipeline Steps:</h4>
                                 <ul class="text-left text-sm text-slate-400 space-y-1">
-                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Automatic preprocessing</li>
-                                    <li><i class="fas fa-check text-green-400 mr-2"></i>8 ML models with hyperparameter
-                                        tuning</li>
-                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Performance comparison</li>
-                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Best model selection</li>
-                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Detailed report generation</li>
+                                    <li><i class="fas fa-upload text-blue-400 mr-2"></i>Upload dataset</li>
+                                    <li><i class="fas fa-crosshairs text-purple-400 mr-2"></i>Select target column</li>
+                                    <li><i class="fas fa-search text-yellow-400 mr-2"></i>Analyze & detect problem type
+                                    </li>
+                                    <li><i class="fas fa-check text-green-400 mr-2"></i>Confirm training</li>
+                                    <li><i class="fas fa-brain text-green-400 mr-2"></i>Train ML models</li>
+                                    <li><i class="fas fa-chart-bar text-blue-400 mr-2"></i>View results</li>
                                 </ul>
                             </div>
                         </div>
@@ -637,6 +700,10 @@
                         <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
                             <span class="text-slate-400">API Status</span>
                             <span id="statusAPI" class="font-medium text-yellow-400">Checking...</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
+                            <span class="text-slate-400">Problem Type</span>
+                            <span id="statusProblemType" class="font-medium text-slate-300">Not Analyzed</span>
                         </div>
                         <div class="flex justify-between items-center p-3 bg-slate-900/50 rounded-lg">
                             <span class="text-slate-400">ML Models Ready</span>
@@ -683,7 +750,7 @@
 
         <!-- Footer -->
         <footer class="mt-12 pt-8 border-t border-slate-800 text-center text-sm text-slate-500">
-            <p>ML Consultant AI • Complete ML Pipeline • Powered by Google Gemini • <span id="version">v3.0.0</span></p>
+            <p>ML Consultant AI • Complete ML Pipeline • Powered by Google Gemini • <span id="version">v3.1.0</span></p>
             <p class="mt-2 text-xs">Automated data preprocessing, model training, hyperparameter tuning, and reporting
             </p>
         </footer>
@@ -695,8 +762,9 @@
         const dropZone = document.getElementById('dropZone');
         const fileInfo = document.getElementById('fileInfo');
         const targetSelect = document.getElementById('targetSelect');
-        const visualizeBtn = document.getElementById('visualizeBtn');
+        const analyzeBtn = document.getElementById('analyzeBtn');
         const trainBtn = document.getElementById('trainBtn');
+        const confirmTrainBtn = document.getElementById('confirmTrainBtn');
         const exportBtn = document.getElementById('exportBtn');
         const exportMenu = document.getElementById('exportMenu');
         const previewTable = document.getElementById('previewTable');
@@ -719,11 +787,15 @@
         const bestModelName = document.getElementById('bestModelName');
         const bestModelScore = document.getElementById('bestModelScore');
         const modelComparison = document.getElementById('modelComparison');
+        const confirmationSection = document.getElementById('confirmationSection');
+        const problemTypeText = document.getElementById('problemTypeText');
+        const problemTypeDescription = document.getElementById('problemTypeDescription');
 
         // Status elements
         const statusFile = document.getElementById('statusFile');
         const statusTarget = document.getElementById('statusTarget');
         const statusAPI = document.getElementById('statusAPI');
+        const statusProblemType = document.getElementById('statusProblemType');
         const statusModels = document.getElementById('statusModels');
         const statusBestModel = document.getElementById('statusBestModel');
 
@@ -736,6 +808,7 @@
         let mlResults = null;
         let preprocessedDataAvailable = false;
         let trainedModelAvailable = false;
+        let detectedProblemType = '';
 
         // Initialize
         document.addEventListener('DOMContentLoaded', () => {
@@ -755,15 +828,14 @@
 
             // Target select change
             targetSelect.addEventListener('change', () => {
-                visualizeBtn.disabled = !targetSelect.value;
-                trainBtn.disabled = !targetSelect.value;
+                analyzeBtn.disabled = !targetSelect.value;
                 updateStatus();
                 updateSteps();
             });
 
             // Close export menu when clicking outside
             document.addEventListener('click', (e) => {
-                if (!exportBtn.contains(e.target) && !exportMenu.contains(e.target)) {
+                if (exportBtn && exportMenu && !exportBtn.contains(e.target) && !exportMenu.contains(e.target)) {
                     exportMenu.classList.remove('show');
                 }
             });
@@ -786,17 +858,23 @@
                 steps[1].classList.add('active');
             }
 
-            // Step 3: Preprocess (active if target selected)
+            // Step 3: Analyze (active if target selected)
             if (targetSelect.value) {
                 steps[1].classList.add('completed');
                 steps[2].classList.add('active');
             }
 
-            // Step 4: Train (active if training started)
-            if (mlResults) {
+            // Step 4: Confirm (active if analysis done)
+            if (detectedProblemType) {
                 steps[2].classList.add('completed');
+                steps[3].classList.add('active');
+            }
+
+            // Step 5: Train (active if training started)
+            if (mlResults) {
                 steps[3].classList.add('completed');
-                steps[4].classList.add('active');
+                steps[4].classList.add('completed');
+                steps[5].classList.add('active');
             }
         }
 
@@ -958,8 +1036,10 @@
             dataStats.textContent = `${previewData.length} rows preview • ${headers.length} columns`;
         }
 
-        async function visualizeData() {
+        async function analyzeData() {
             const target = targetSelect.value;
+            const notes = notesInput.value;
+
             if (!target) {
                 showToast('Please select a target column', 'error');
                 return;
@@ -967,11 +1047,12 @@
 
             const formData = new FormData();
             formData.append('target', target);
-            formData.append('action', 'visualize');
+            formData.append('additional_params', notes);
+            formData.append('action', 'analyze');
 
             // Show loading
-            visualizeBtn.innerHTML = '<div class="loading mr-2"></div> Visualizing...';
-            visualizeBtn.disabled = true;
+            analyzeBtn.innerHTML = '<div class="loading mr-2"></div> Analyzing...';
+            analyzeBtn.disabled = true;
 
             try {
                 const response = await fetch('/', {
@@ -982,19 +1063,63 @@
                 const data = await response.json();
 
                 if (data.success) {
-                    visualizationImage.src = `data:image/png;base64,${data.visualization}`;
-                    visualizationSection.classList.remove('hidden');
-                    targetInfo.textContent = `Target: ${target}`;
-                    showToast('Visualization generated!', 'success');
+                    // Store detected problem type
+                    detectedProblemType = data.problem_type;
+
+                    // Show analysis report
+                    showReport(data.report);
+
+                    // Show confirmation section
+                    confirmationSection.classList.remove('hidden');
+
+                    // Update problem type info
+                    problemTypeText.textContent =
+                        detectedProblemType.charAt(0).toUpperCase() + detectedProblemType.slice(1);
+
+                    problemTypeDescription.textContent =
+                        detectedProblemType === 'classification'
+                            ? 'Training classification models (Random Forest, XGBoost, etc.)'
+                            : 'Training regression models (Linear Regression, Random Forest Regressor, etc.)';
+
+                    // Update status
+                    statusProblemType.textContent = detectedProblemType.charAt(0).toUpperCase() + detectedProblemType.slice(1);
+                    statusProblemType.className = 'font-medium text-blue-400';
+
+                    // Update visualization if available
+                    if (data.visualization) {
+                        visualizationImage.src = `data:image/png;base64,${data.visualization}`;
+                        visualizationSection.classList.remove('hidden');
+                        targetInfo.textContent = `Target: ${target}`;
+                    }
+
+                    showToast('Analysis complete! Please review and confirm training.', 'success');
+                    updateSteps();
                 } else {
-                    showToast(data.error || 'Visualization failed', 'error');
+                    showToast(data.error || 'Analysis failed', 'error');
                 }
             } catch (error) {
                 showToast('Error: ' + error.message, 'error');
             } finally {
-                visualizeBtn.innerHTML = '<i class="fas fa-chart-bar mr-2"></i>Visualize';
-                visualizeBtn.disabled = false;
+                analyzeBtn.innerHTML = '<i class="fas fa-search mr-2"></i>Analyze & Visualize';
+                analyzeBtn.disabled = false;
             }
+        }
+
+        function confirmTraining() {
+            // Hide confirmation section
+            confirmationSection.classList.add('hidden');
+
+            // Enable train button
+            trainBtn.disabled = false;
+
+            // Start training
+            trainModels();
+        }
+
+        function cancelTraining() {
+            // Hide confirmation section
+            confirmationSection.classList.add('hidden');
+            showToast('Training cancelled', 'info');
         }
 
         async function trainModels() {
@@ -1085,7 +1210,7 @@
             } finally {
                 setTimeout(() => {
                     trainBtn.innerHTML = '<i class="fas fa-play mr-2"></i>Run Full ML Pipeline';
-                    trainBtn.disabled = false;
+                    trainBtn.disabled = true; // Disable again until next analysis
                     progressSection.classList.add('hidden');
                     updateProgress(0, 'Ready', '0%');
                 }, 2000);
@@ -1279,6 +1404,7 @@
                         dataPreviewSection.classList.add('hidden');
                         visualizationSection.classList.add('hidden');
                         modelPerformanceSection.classList.add('hidden');
+                        confirmationSection.classList.add('hidden');
                         reportContent.classList.add('hidden');
                         reportPlaceholder.classList.remove('hidden');
                         exportBtn.classList.add('hidden');
@@ -1286,7 +1412,7 @@
                         notesInput.value = '';
 
                         // Reset buttons
-                        visualizeBtn.disabled = true;
+                        analyzeBtn.disabled = true;
                         trainBtn.disabled = true;
 
                         // Reset state
@@ -1296,8 +1422,11 @@
                         mlResults = null;
                         preprocessedDataAvailable = false;
                         trainedModelAvailable = false;
+                        detectedProblemType = '';
 
                         // Reset status
+                        statusProblemType.textContent = 'Not Analyzed';
+                        statusProblemType.className = 'font-medium text-slate-300';
                         statusModels.textContent = 'No';
                         statusModels.className = 'font-medium text-slate-300';
                         statusBestModel.textContent = 'None';
