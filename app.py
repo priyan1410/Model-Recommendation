@@ -1388,6 +1388,11 @@ def export_report():
 
         if format_type == 'pdf':
             from fpdf import FPDF
+            import re
+
+            # Remove emojis and special Unicode characters that FPDF can't handle
+            # Keep only ASCII characters and basic Unicode
+            clean_report = re.sub(r'[^\x00-\xFF]', '', report)
 
             # Create PDF
             pdf = FPDF()
@@ -1395,7 +1400,7 @@ def export_report():
             pdf.set_font("Arial", size=12)
 
             # Split report into lines and add to PDF
-            lines = report.split('\n')
+            lines = clean_report.split('\n')
             for line in lines:
                 # Handle markdown headers
                 if line.startswith('# '):
@@ -1426,6 +1431,7 @@ def export_report():
         else:  # Default to markdown
             from io import BytesIO
             md_output = BytesIO()
+            # Explicitly encode with UTF-8 to handle Unicode characters
             md_output.write(report.encode('utf-8'))
             md_output.seek(0)
 
